@@ -85,6 +85,91 @@ To preview only the interface in a browser, without virtual mic support:
 npm run dev:web
 ```
 
+## Install the AppImage on Linux
+
+The AppImage is portable. Running it does not install anything system-wide. The steps below add a per-user launcher and application-menu entry.
+
+First, make it executable and install FUSE 2. Fedora 43 does not include it by default:
+
+```bash
+cd /path/to/sidetone/release
+chmod +x Sidetone-0.1.0.AppImage
+sudo dnf install fuse-libs
+```
+
+Run it:
+
+```bash
+./Sidetone-0.1.0.AppImage
+```
+
+If you do not want to install `fuse-libs`, launch it with the extract-and-run fallback:
+
+```bash
+./Sidetone-0.1.0.AppImage --appimage-extract-and-run
+```
+
+### Add it to the app menu
+
+These commands install Sidetone for the current user only:
+
+```bash
+mkdir -p ~/.local/bin
+mkdir -p ~/.local/share/applications
+mkdir -p ~/.local/share/icons/hicolor/512x512/apps
+
+cp release/Sidetone-0.1.0.AppImage ~/.local/bin/sidetone.AppImage
+chmod 755 ~/.local/bin/sidetone.AppImage
+ln -sf ~/.local/bin/sidetone.AppImage ~/.local/bin/sidetone
+
+cp build/icon.png ~/.local/share/icons/hicolor/512x512/apps/sidetone.png
+
+cat > ~/.local/share/applications/sidetone.desktop <<EOF
+[Desktop Entry]
+Name=Sidetone
+Comment=Soundboard that routes into voice chat
+Exec=$HOME/.local/bin/sidetone.AppImage
+Icon=sidetone
+Terminal=false
+Type=Application
+StartupNotify=true
+StartupWMClass=Sidetone
+Categories=AudioVideo;Audio;
+Keywords=soundboard;audio;discord;microphone;
+EOF
+
+update-desktop-database ~/.local/share/applications
+gtk-update-icon-cache -f -t ~/.local/share/icons/hicolor
+```
+
+Launch **Sidetone** from the GNOME applications menu, or run:
+
+```bash
+~/.local/bin/sidetone
+```
+
+If the menu entry does not appear immediately, log out and back in.
+
+### Update
+
+Replace the installed AppImage:
+
+```bash
+cp release/Sidetone-0.1.0.AppImage ~/.local/bin/sidetone.AppImage
+chmod 755 ~/.local/bin/sidetone.AppImage
+```
+
+### Uninstall
+
+```bash
+rm ~/.local/bin/sidetone.AppImage ~/.local/bin/sidetone
+rm ~/.local/share/applications/sidetone.desktop
+rm ~/.local/share/icons/hicolor/512x512/apps/sidetone.png
+update-desktop-database ~/.local/share/applications
+```
+
+Settings and sounds remain in `~/.config/Sidetone` and can be deleted separately.
+
 ## Route it into Discord
 
 1. Open **Routing** from the sidebar or the gear icon.

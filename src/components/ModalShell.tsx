@@ -59,7 +59,7 @@ export function ModalShell({
             {subtitle ? <p className="modal-sub">{subtitle}</p> : null}
           </div>
           <button className="modal-close" onClick={onClose} aria-label="Close">
-            <X size={16} weight="bold" />
+            <X size={16} weight="regular" />
           </button>
         </div>
         {children}

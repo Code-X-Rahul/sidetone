@@ -69,7 +69,7 @@ export function Sidebar({
             className={`nav-item ${isActive(filter, { kind: "all" }) ? "active" : ""}`}
             onClick={() => onFilterChange({ kind: "all" })}
           >
-            <Waveform size={15} weight="bold" />
+            <Waveform size={15} weight="regular" />
             <span>All sounds</span>
             <span className="nav-count">{sounds.length}</span>
           </button>
@@ -77,7 +77,7 @@ export function Sidebar({
             className={`nav-item ${isActive(filter, { kind: "favorites" }) ? "active" : ""}`}
             onClick={() => onFilterChange({ kind: "favorites" })}
           >
-            <Star size={15} weight="bold" />
+            <Star size={15} weight="regular" />
             <span>Favorites</span>
             <span className="nav-count">{favorites}</span>
           </button>
@@ -85,7 +85,7 @@ export function Sidebar({
             className={`nav-item ${isActive(filter, { kind: "recent" }) ? "active" : ""}`}
             onClick={() => onFilterChange({ kind: "recent" })}
           >
-            <ClockCounterClockwise size={15} weight="bold" />
+            <ClockCounterClockwise size={15} weight="regular" />
             <span>Recently played</span>
             <span className="nav-count">{recent}</span>
           </button>
@@ -147,21 +147,21 @@ export function Sidebar({
                   : "Open the Sidetone desktop app to route into your voice chat."}
           </div>
           <button className="route-action" onClick={onOpenSettings}>
-            <PlugsConnected size={12} weight="bold" />
+            <PlugsConnected size={12} weight="regular" />
             <span>{routingReady ? "Manage routing" : "Set up routing"}</span>
           </button>
         </div>
 
         <div className="sidebar-footer">
           <button className="sidebar-link" onClick={onOpenShortcuts}>
-            <Keyboard size={12} weight="bold" />
+            <Keyboard size={12} weight="regular" />
             Shortcuts
             {conflictCount > 0 ? (
               <span style={{ color: "var(--warn)" }}>· {conflictCount}</span>
             ) : null}
           </button>
           <span className="sidebar-link" title="Sidetone version 0.1.0">
-            <Broadcast size={12} weight="bold" />
+            <Broadcast size={12} weight="regular" />
             v0.1
           </span>
         </div>

@@ -60,7 +60,7 @@ export function TransportBar({
     <footer className="transport">
       <div className="now-playing">
         <div className="transport-art">
-          <Waveform size={18} weight="bold" />
+          <Waveform size={18} weight="regular" />
         </div>
         <div className="now-copy">
           <div className="now-name">{nowPlaying ? nowPlaying.name : "Ready"}</div>
@@ -69,7 +69,7 @@ export function TransportBar({
               ? `${voiceActive ? "to virtual mic" : "to system output"}${
                   playingCount > 1 ? ` · ${playingCount} voices` : ""
                 }`
-              : "Click a card or use a hotkey"}
+              : "Click a card or press a key"}
           </div>
         </div>
         <button
@@ -85,7 +85,7 @@ export function TransportBar({
 
       <div className="transport-center">
         <div className="volume-control">
-          <SpeakerHigh size={15} weight="bold" />
+          <SpeakerHigh size={15} weight="regular" />
           <input
             className="volume-slider"
             type="range"
@@ -120,7 +120,7 @@ export function TransportBar({
               : "Turn on Voice chat to use local monitoring"
           }
         >
-          <Headphones size={14} weight="bold" />
+          <Headphones size={14} weight="regular" />
           <span className="toggle-label">Monitor</span>
         </button>
 
@@ -135,7 +135,7 @@ export function TransportBar({
               : "Virtual mic routing needs the Sidetone desktop app"
           }
         >
-          <Broadcast size={14} weight="bold" />
+          <Broadcast size={14} weight="regular" />
           <span className="toggle-label">
             {routeBusy ? "Routing" : voiceActive ? "Voice on" : "Voice chat"}
           </span>

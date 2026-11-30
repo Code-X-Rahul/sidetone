@@ -77,7 +77,7 @@ export function ContextMenu({
         }}
         role="menuitem"
       >
-        <PencilSimple size={13} weight="bold" />
+        <PencilSimple size={13} weight="regular" />
         Edit sound
       </button>
       <button
@@ -100,7 +100,7 @@ export function ContextMenu({
         }}
         role="menuitem"
       >
-        <Trash size={13} weight="bold" />
+        <Trash size={13} weight="regular" />
         Delete
       </button>
     </motion.div>,

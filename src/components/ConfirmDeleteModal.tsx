@@ -26,7 +26,7 @@ export function ConfirmDeleteModal({
           Keep it
         </button>
         <button className="button-danger" onClick={onConfirm}>
-          <Trash size={13} weight="bold" />
+          <Trash size={13} weight="regular" />
           Delete sound
         </button>
       </div>

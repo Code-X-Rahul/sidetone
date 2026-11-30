@@ -217,7 +217,7 @@ export function EditSoundModal({
             }}
             onMouseLeave={() => setConfirmingDelete(false)}
           >
-            <Trash size={13} weight="bold" />
+            <Trash size={13} weight="regular" />
             {confirmingDelete ? "Click again to delete" : "Delete"}
           </button>
           <div className="spacer" />

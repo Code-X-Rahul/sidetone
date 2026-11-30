@@ -29,9 +29,9 @@ export function RoutingBanner({
     <div className={`routing-banner ${voiceLive ? "live" : ""}`}>
       <div className="routing-banner-icon">
         {voiceLive ? (
-          <Headphones size={19} weight="bold" />
+          <Headphones size={19} weight="regular" />
         ) : (
-          <Broadcast size={19} weight="bold" />
+          <Broadcast size={19} weight="regular" />
         )}
       </div>
 
@@ -62,35 +62,27 @@ export function RoutingBanner({
         </div>
       </div>
 
-      {voiceLive ? (
-        <div className="routing-live-meta">
-          <Headphones size={13} weight="bold" />
-          Use headphones
-        </div>
-      ) : supported ? (
-        <div className="routing-steps">
-          <span className="banner-step">
-            <b>01</b> {isAppMixer ? "Install the device" : "Enable routing"}
-          </span>
-          <span className="banner-step">
-            <b>02</b>{" "}
-            {isAppMixer ? "Pick the virtual input" : "Pick the bus in the call app"}
-          </span>
-          <span className="banner-step">
-            <b>03</b> Fire from any shortcut
-          </span>
-        </div>
-      ) : (
-        <div className="routing-live-meta">
-          <Monitor size={13} weight="bold" />
-          Desktop only
-        </div>
-      )}
+      <div className="routing-banner-actions">
+        {voiceLive ? (
+          <div className="routing-live-meta">
+            <Headphones size={14} weight="regular" />
+            Use headphones
+          </div>
+        ) : !supported ? (
+          <div className="routing-live-meta">
+            <Monitor size={14} weight="regular" />
+            Desktop only
+          </div>
+        ) : null}
 
-      <button className="button-secondary routing-banner-action" onClick={onOpenSettings}>
-        {active ? "Manage routing" : supported ? "Set it up" : "Details"}
-        <ArrowRight size={12} weight="bold" />
-      </button>
+        <button
+          className="button-secondary routing-banner-action"
+          onClick={onOpenSettings}
+        >
+          {active ? "Manage routing" : supported ? "Set it up" : "Details"}
+          <ArrowRight size={12} weight="regular" />
+        </button>
+      </div>
     </div>
   );
 }

@@ -54,7 +54,7 @@ export function ToastStack({ toasts, onDismiss }: ToastStackProps) {
               onClick={() => onDismiss(toast.id)}
               aria-label="Dismiss notification"
             >
-              <X size={11} weight="bold" />
+              <X size={11} weight="regular" />
             </button>
           </motion.div>
         ))}

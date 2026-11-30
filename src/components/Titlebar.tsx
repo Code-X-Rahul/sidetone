@@ -57,7 +57,7 @@ export function Titlebar({
       }}
     >
       <div className="search-wrap">
-        <MagnifyingGlass size={14} weight="bold" />
+        <MagnifyingGlass size={14} weight="regular" />
         <input
           ref={searchRef}
           className="search-input"
@@ -91,7 +91,7 @@ export function Titlebar({
           <GearSix size={17} />
         </button>
         <button className="add-button" onClick={onAdd}>
-          <Plus size={14} weight="bold" />
+          <Plus size={14} weight="regular" />
           Add sound
         </button>
       </div>
@@ -103,7 +103,7 @@ export function Titlebar({
             onClick={() => void getBridge().window.minimize()}
             aria-label="Minimize window"
           >
-            <Minus size={13} weight="bold" />
+            <Minus size={13} weight="regular" />
           </button>
           <button
             className="window-button"
@@ -111,9 +111,9 @@ export function Titlebar({
             aria-label={maximized ? "Restore window" : "Maximize window"}
           >
             {maximized ? (
-              <ArrowsInSimple size={13} weight="bold" />
+              <ArrowsInSimple size={13} weight="regular" />
             ) : (
-              <ArrowsOutSimple size={13} weight="bold" />
+              <ArrowsOutSimple size={13} weight="regular" />
             )}
           </button>
           <button
@@ -121,7 +121,7 @@ export function Titlebar({
             onClick={() => void getBridge().window.close()}
             aria-label="Close window"
           >
-            <X size={13} weight="bold" />
+            <X size={13} weight="regular" />
           </button>
         </div>
       ) : null}

@@ -147,7 +147,7 @@ export function SettingsModal({
       <section className="settings-section">
         <div className="settings-section-head">
           <div className="settings-section-title">
-            <PlugsConnected size={15} weight="bold" />
+            <PlugsConnected size={15} weight="regular" />
             Virtual microphone
           </div>
           <span
@@ -173,7 +173,7 @@ export function SettingsModal({
             }`}
           >
             <div className="route-status-icon">
-              <PlugsConnected size={14} weight="bold" />
+              <PlugsConnected size={14} weight="regular" />
             </div>
             <div>
               <div className="route-status-label">
@@ -196,7 +196,7 @@ export function SettingsModal({
             }`}
           >
             <div className="route-status-icon">
-              <Microphone size={14} weight="bold" />
+              <Microphone size={14} weight="regular" />
             </div>
             <div>
               <div className="route-status-label">
@@ -255,7 +255,7 @@ export function SettingsModal({
                     onClick={onRefreshRouting}
                     style={{ height: 38, justifyContent: "flex-start" }}
                   >
-                    <ArrowsClockwise size={13} weight="bold" />
+                    <ArrowsClockwise size={13} weight="regular" />
                     Refresh status
                   </button>
                   <span className="form-hint">
@@ -317,7 +317,7 @@ export function SettingsModal({
               </div>
 
               <div className="notice">
-                <Headphones size={14} weight="bold" />
+                <Headphones size={14} weight="regular" />
                 <span>
                   Use headphones. Sidetone mixes your real microphone, so
                   speaker output can echo back into the call.
@@ -342,7 +342,7 @@ export function SettingsModal({
                   onClick={onInstallDriver}
                   disabled={routeBusy || !routing?.canInstall}
                 >
-                  <DownloadSimple size={14} weight="bold" />
+                  <DownloadSimple size={14} weight="regular" />
                   {routeBusy ? "Installing" : "Install virtual audio device"}
                 </button>
                 {routing?.message ? (
@@ -414,7 +414,7 @@ export function SettingsModal({
                   onClick={onRefreshRouting}
                   style={{ height: 38, justifyContent: "flex-start" }}
                 >
-                  <ArrowsClockwise size={13} weight="bold" />
+                  <ArrowsClockwise size={13} weight="regular" />
                   Refresh status
                 </button>
                 <span className="form-hint">
@@ -433,7 +433,7 @@ export function SettingsModal({
                   }
                   disabled={routeBusy}
                 >
-                  <PlugsConnected size={14} weight="bold" />
+                  <PlugsConnected size={14} weight="regular" />
                   {routeBusy
                     ? "Setting up"
                     : active && sourceChanged
@@ -489,7 +489,7 @@ export function SettingsModal({
             </div>
 
             <div className="notice">
-              <Headphones size={14} weight="bold" />
+              <Headphones size={14} weight="regular" />
               <span>
                 Use headphones while routing. Speakers will bleed back into your
                 microphone and create an echo.
@@ -502,11 +502,11 @@ export function SettingsModal({
       <section className="settings-section">
         <div className="settings-section-head">
           <div className="settings-section-title">
-            <SpeakerHigh size={15} weight="bold" />
+            <SpeakerHigh size={15} weight="regular" />
             Playback
           </div>
           <button className="sidebar-link" onClick={onRefreshDevices}>
-            <ArrowsClockwise size={11} weight="bold" />
+            <ArrowsClockwise size={11} weight="regular" />
             Refresh devices
           </button>
         </div>
@@ -581,7 +581,7 @@ export function SettingsModal({
             </div>
           </div>
           <button className="button-secondary" onClick={onOpenShortcuts}>
-            <Keyboard size={13} weight="bold" />
+            <Keyboard size={13} weight="regular" />
             View shortcuts
           </button>
         </div>
@@ -601,7 +601,7 @@ export function SettingsModal({
             </div>
           </div>
           <span className={`status-pill ${statusLive ? "live" : ""}`}>
-            <Broadcast size={10} weight="bold" />
+            <Broadcast size={10} weight="regular" />
             {statusLive ? "On air" : driverInstalled ? "Ready" : "Off"}
           </span>
         </div>

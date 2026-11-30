@@ -11,7 +11,7 @@ export function DropOverlay() {
       transition={{ duration: 0.16 }}
     >
       <div className="drop-icon">
-        <Waveform size={28} weight="bold" />
+        <Waveform size={28} weight="regular" />
       </div>
       <div className="drop-title">Drop to add to your board</div>
       <div className="drop-copy">WAV · MP3 · OGG · FLAC · M4A</div>

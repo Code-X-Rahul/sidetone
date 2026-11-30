@@ -1,7 +1,7 @@
 import type { CSSProperties, MouseEvent } from "react";
 import { DotsThree, Play, Star } from "@phosphor-icons/react";
 import type { Sound } from "../types";
-import { formatDuration, formatHotkey, formatHotkeyLong, relativeTime } from "../lib/format";
+import { formatDuration, formatHotkey, formatHotkeyLong } from "../lib/format";
 import { Waveform } from "./Waveform";
 
 type SoundCardProps = {
@@ -77,7 +77,7 @@ export function SoundCard({
             aria-label={`More options for ${sound.name}`}
             title="More options"
           >
-            <DotsThree size={15} weight="bold" />
+            <DotsThree size={15} weight="regular" />
           </button>
         </div>
       </div>
@@ -87,7 +87,7 @@ export function SoundCard({
           peaks={sound.peaks}
           seed={sound.name}
           playing={playing}
-          bars={list ? 30 : 54}
+          bars={list ? 30 : 44}
         />
         <span className="play-orb">
           <Play size={14} weight="fill" />
@@ -99,12 +99,14 @@ export function SoundCard({
           <h3 className="card-name">{sound.name}</h3>
           <div className="card-meta">
             <span>{formatDuration(sound.duration)}</span>
-            <span>·</span>
-            <span>
-              {sound.plays > 0
-                ? `${sound.plays} ${sound.plays === 1 ? "play" : "plays"}`
-                : relativeTime(sound.createdAt)}
-            </span>
+            {sound.plays > 0 ? (
+              <>
+                <span>·</span>
+                <span>
+                  {sound.plays} {sound.plays === 1 ? "play" : "plays"}
+                </span>
+              </>
+            ) : null}
           </div>
         </div>
         {sound.hotkey ? (

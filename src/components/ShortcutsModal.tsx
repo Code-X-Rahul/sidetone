@@ -94,7 +94,7 @@ export function ShortcutsModal({
       {rows.length === 0 ? (
         <div className="empty-state" style={{ minHeight: 220 }}>
           <div className="empty-icon">
-            <Keyboard size={24} weight="bold" />
+            <Keyboard size={24} weight="regular" />
           </div>
           <h3 className="empty-title" style={{ fontSize: 22 }}>
             No shortcuts assigned

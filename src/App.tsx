@@ -229,8 +229,19 @@ export default function App() {
   const syncGnomeShortcuts = useCallback(async () => {
     if (!shortcutStateRef.current?.gnomeInstalled) return;
     const result = await bridge.installGnomeShortcuts();
-    if (result.ok) setShortcutState(result.state);
-  }, []);
+    if (result.ok) {
+      setShortcutState(result.state);
+    } else {
+      pushToast({
+        title: "Could not update GNOME shortcut",
+        message:
+          result.message ||
+          "GNOME rejected the new key combination. Try a different shortcut.",
+        tone: "warn",
+        duration: 7000,
+      });
+    }
+  }, [pushToast]);
 
   const installGnomeShortcuts = useCallback(async () => {
     setShortcutBusy(true);
@@ -1586,7 +1597,7 @@ export default function App() {
             key={`edit-${editingSound.id}`}
             sound={editingSound}
             sounds={sounds}
-            conflicts={conflicts}
+            conflicts={usingGnomeShortcuts ? [] : conflicts}
             onClose={() => setModal(null)}
             onSave={saveSound}
             onDelete={(sound) => setModal({ type: "delete", id: sound.id })}

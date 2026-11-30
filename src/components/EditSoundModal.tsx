@@ -1,9 +1,9 @@
 import { useState, type CSSProperties, type FormEvent } from "react";
 import { Play, Star, Trash } from "@phosphor-icons/react";
 import type { ShortcutConflict, Sound } from "../types";
-import { formatDuration, formatHotkeyLong } from "../lib/format";
-import { hotkeyOptions } from "../lib/hotkeys";
+import { formatDuration } from "../lib/format";
 import { ModalShell } from "./ModalShell";
+import { ShortcutRecorder } from "./ShortcutRecorder";
 
 type EditSoundModalProps = {
   sound: Sound;
@@ -45,13 +45,13 @@ export function EditSoundModal({
   const usedBy = hotkey
     ? sounds.find((item) => item.id !== sound.id && item.hotkey === hotkey)
     : undefined;
-  const conflict = conflicts.find((item) => item.id === sound.id && !item.ok);
+  const conflict =
+    hotkey === sound.hotkey
+      ? conflicts.find((item) => item.id === sound.id && !item.ok)
+      : undefined;
   const hotkeyProblem = usedBy
     ? `Already used by ${usedBy.name}`
     : conflict?.reason || "";
-
-  const options = hotkeyOptions();
-  if (hotkey && !options.includes(hotkey)) options.unshift(hotkey);
 
   const preview = () => {
     onPreview({
@@ -128,28 +128,17 @@ export function EditSoundModal({
             </datalist>
           </label>
 
-          <label className="form-field">
+          <div className="form-field">
             <span className="form-label">Global shortcut</span>
-            <select
-              className="form-select"
+            <ShortcutRecorder
               value={hotkey}
-              onChange={(event) => {
-                setHotkey(event.target.value);
+              onChange={(value) => {
+                setHotkey(value);
                 setError("");
               }}
-            >
-              <option value="">No shortcut</option>
-              {options.map((option) => (
-                <option key={option} value={option}>
-                  {formatHotkeyLong(option)}
-                </option>
-              ))}
-            </select>
-            <span className={`form-${hotkeyProblem ? "error" : "hint"}`}>
-              {hotkeyProblem ||
-                "Works even while Discord or another app is focused."}
-            </span>
-          </label>
+              problem={hotkeyProblem}
+            />
+          </div>
 
           <div className="form-field full">
             <span className="form-label">Playback level</span>

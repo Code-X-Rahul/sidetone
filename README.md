@@ -193,6 +193,8 @@ Use headphones. If speakers are loud enough to reach your microphone, the call w
 
 The first eight sounds get `Ctrl+Shift+1` through `Ctrl+Shift+8` by default. Change a shortcut from a sound's edit panel or by right-clicking a sound.
 
+Click the shortcut field and press any combination, just like a system shortcut setter. Letter and number shortcuts need Ctrl, Alt, or Super; F-keys can be used alone. The recorder rejects conflicts with other sounds and reports shortcuts the OS refuses to register.
+
 On first launch, Sidetone asks how shortcuts should behave:
 
 - **Press:** each shortcut press plays the entire sound. Works globally.

@@ -405,15 +405,49 @@ function gnomeKeybindingPath(soundId) {
 }
 
 function gnomeBinding(accelerator) {
-  const normalized = accelerator
-    .replace("CommandOrControl", "Control")
-    .replace("Command", "Super");
-  return normalized
-    .replace(/\bControl\b/g, "<Control>")
-    .replace(/\bShift\b/g, "<Shift>")
-    .replace(/\bAlt\b/g, "<Alt>")
-    .replace(/\bSuper\b/g, "<Super>")
-    .replace(/\+/g, "");
+  const modifiers = {
+    CommandOrControl: "<Control>",
+    Control: "<Control>",
+    Command: "<Super>",
+    Super: "<Super>",
+    Alt: "<Alt>",
+    Shift: "<Shift>",
+  };
+  const keys = {
+    Space: "space",
+    Tab: "Tab",
+    Return: "Return",
+    Enter: "Return",
+    Backspace: "BackSpace",
+    Delete: "Delete",
+    Insert: "Insert",
+    Up: "Up",
+    Down: "Down",
+    Left: "Left",
+    Right: "Right",
+    Home: "Home",
+    End: "End",
+    PageUp: "Page_Up",
+    PageDown: "Page_Down",
+    Escape: "Escape",
+    Plus: "plus",
+    "-": "minus",
+    "=": "equal",
+    "[": "bracketleft",
+    "]": "bracketright",
+    "\\": "backslash",
+    ";": "semicolon",
+    "'": "apostrophe",
+    ",": "comma",
+    ".": "period",
+    "/": "slash",
+    "`": "grave",
+  };
+  const parts = accelerator.split("+");
+  const key = parts.pop() || "";
+  return `${parts.map((part) => modifiers[part] || part).join("")}${
+    keys[key] || key
+  }`;
 }
 
 function gnomeControlCommand(soundId) {

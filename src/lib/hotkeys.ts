@@ -1,43 +1,108 @@
-const HOTKEY_OPTIONS = [
-  "CommandOrControl+Shift+1",
-  "CommandOrControl+Shift+2",
-  "CommandOrControl+Shift+3",
-  "CommandOrControl+Shift+4",
-  "CommandOrControl+Shift+5",
-  "CommandOrControl+Shift+6",
-  "CommandOrControl+Shift+7",
-  "CommandOrControl+Shift+8",
-  "CommandOrControl+Shift+9",
-  "CommandOrControl+Alt+1",
-  "CommandOrControl+Alt+2",
-  "CommandOrControl+Alt+3",
-  "CommandOrControl+Alt+4",
-  "CommandOrControl+Alt+5",
-  "CommandOrControl+Alt+6",
-  "CommandOrControl+Alt+7",
-  "CommandOrControl+Alt+8",
-  "CommandOrControl+Alt+9",
-  "F1",
-  "F2",
-  "F3",
-  "F4",
-  "F5",
-  "F6",
-  "F7",
-  "F8",
-  "F9",
-  "F10",
-  "F11",
-  "F12",
-];
+const MODIFIER_CODES = new Set([
+  "ControlLeft",
+  "ControlRight",
+  "ShiftLeft",
+  "ShiftRight",
+  "AltLeft",
+  "AltRight",
+  "MetaLeft",
+  "MetaRight",
+  "OSLeft",
+  "OSRight",
+]);
 
-export function hotkeyOptions(): string[] {
-  return HOTKEY_OPTIONS;
-}
+const SPECIAL_CODES: Record<string, string> = {
+  Space: "Space",
+  Tab: "Tab",
+  Enter: "Return",
+  NumpadEnter: "Return",
+  Backspace: "Backspace",
+  Delete: "Delete",
+  Insert: "Insert",
+  ArrowUp: "Up",
+  ArrowDown: "Down",
+  ArrowLeft: "Left",
+  ArrowRight: "Right",
+  Home: "Home",
+  End: "End",
+  PageUp: "PageUp",
+  PageDown: "PageDown",
+  Escape: "Escape",
+  Minus: "-",
+  Equal: "=",
+  BracketLeft: "[",
+  BracketRight: "]",
+  Backslash: "\\",
+  Semicolon: ";",
+  Quote: "'",
+  Comma: ",",
+  Period: ".",
+  Slash: "/",
+  Backquote: "`",
+};
 
-export function nextFreeHotkey(used: string[]): string {
-  const taken = new Set(used.filter(Boolean));
-  return HOTKEY_OPTIONS.find((option) => !taken.has(option)) ?? "";
+const CODE_BY_KEY: Record<string, string> = {
+  Up: "ArrowUp",
+  Down: "ArrowDown",
+  Left: "ArrowLeft",
+  Right: "ArrowRight",
+  Return: "Enter",
+  "-": "Minus",
+  "=": "Equal",
+  "[": "BracketLeft",
+  "]": "BracketRight",
+  "\\": "Backslash",
+  ";": "Semicolon",
+  "'": "Quote",
+  ",": "Comma",
+  ".": "Period",
+  "/": "Slash",
+  "`": "Backquote",
+};
+
+export type AcceleratorCapture =
+  | { status: "value"; value: string }
+  | { status: "error"; error: string }
+  | { status: "cancel" }
+  | { status: "pending" };
+
+export function acceleratorFromEvent(
+  event: KeyboardEvent,
+  platform: string,
+): AcceleratorCapture {
+  if (MODIFIER_CODES.has(event.code)) {
+    return { status: "pending" };
+  }
+
+  const key = acceleratorKey(event.code);
+  if (!key) {
+    return {
+      status: "error",
+      error: "That key is not supported. Try a letter, number, F-key, or arrow.",
+    };
+  }
+
+  const hasPrimary = event.ctrlKey || event.altKey || event.metaKey;
+  const isFunctionKey = /^F([1-9]|1[0-9]|2[0-4])$/.test(key);
+
+  if (key === "Escape" && !hasPrimary) {
+    return { status: "cancel" };
+  }
+  if (!hasPrimary && !isFunctionKey) {
+    return {
+      status: "error",
+      error: "Add Ctrl, Alt, or Super. Shift alone is not enough.",
+    };
+  }
+
+  const mac = platform === "darwin";
+  const modifiers: string[] = [];
+  if (event.metaKey) modifiers.push(mac ? "Command" : "Super");
+  if (event.ctrlKey) modifiers.push("Control");
+  if (event.altKey) modifiers.push("Alt");
+  if (event.shiftKey) modifiers.push("Shift");
+
+  return { status: "value", value: [...modifiers, key].join("+") };
 }
 
 export function isTypingTarget(target: EventTarget | null): boolean {
@@ -57,13 +122,18 @@ export function modifiersMatch(
 ): boolean {
   if (!hotkey) return false;
   const parts = hotkey.split("+");
+  const mac = navigator.platform.toLowerCase().includes("mac");
+  const wantsMeta =
+    parts.includes("Command") ||
+    parts.includes("Super") ||
+    (parts.includes("CommandOrControl") && mac);
   const wantsCtrl =
-    parts.includes("CommandOrControl") ||
     parts.includes("Control") ||
-    parts.includes("Command");
+    (parts.includes("CommandOrControl") && !mac);
   const wantsShift = parts.includes("Shift");
   const wantsAlt = parts.includes("Alt");
-  if (event.ctrlKey !== wantsCtrl && event.metaKey !== wantsCtrl) return false;
+  if (event.metaKey !== wantsMeta) return false;
+  if (event.ctrlKey !== wantsCtrl) return false;
   if (event.shiftKey !== wantsShift) return false;
   if (event.altKey !== wantsAlt) return false;
   return true;
@@ -73,13 +143,19 @@ export function matchesLocalHotkey(event: KeyboardEvent, hotkey: string): boolea
   if (!modifiersMatch(event, hotkey)) return false;
   const parts = hotkey.split("+");
   const key = parts[parts.length - 1];
-  const keyCode = /^[0-9]$/.test(key)
-    ? `Digit${key}`
-    : /^[a-z]$/i.test(key)
-      ? `Key${key.toUpperCase()}`
-      : key;
-  return (
-    event.code === keyCode ||
-    event.key.toUpperCase() === key.toUpperCase()
-  );
+  const code = codeForKey(key);
+  return event.code === code || event.key === key;
+}
+
+function acceleratorKey(code: string): string | null {
+  if (/^Key[A-Z]$/.test(code)) return code.slice(3);
+  if (/^Digit[0-9]$/.test(code)) return code.slice(5);
+  if (/^F([1-9]|1[0-9]|2[0-4])$/.test(code)) return code;
+  return SPECIAL_CODES[code] ?? null;
+}
+
+function codeForKey(key: string): string {
+  if (/^[A-Z]$/i.test(key)) return `Key${key.toUpperCase()}`;
+  if (/^[0-9]$/.test(key)) return `Digit${key}`;
+  return CODE_BY_KEY[key] ?? key;
 }

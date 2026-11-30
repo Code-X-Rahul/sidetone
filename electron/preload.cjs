@@ -3,6 +3,7 @@ const { contextBridge, ipcRenderer, webUtils } = require("electron");
 const api = {
   isElectron: true,
   platform: process.platform,
+  sessionType: process.env.XDG_SESSION_TYPE || "",
   forceAppMixer: process.env.SIDETONE_FORCE_APP_MIXER === "1",
   loadLibrary: () => ipcRenderer.invoke("library:load"),
   importFiles: (files) => {

@@ -73,6 +73,7 @@ const DEFAULT_SETTINGS = {
   monitor: true,
   voiceChat: false,
   micSource: "",
+  shortcutMode: null,
   reduceMotion: false,
 };
 
@@ -153,6 +154,12 @@ function cleanSettings(input = {}) {
       typeof input.micSource === "string"
         ? input.micSource
         : DEFAULT_SETTINGS.micSource,
+    shortcutMode:
+      input.shortcutMode === "press" ||
+      input.shortcutMode === "toggle" ||
+      input.shortcutMode === "hold"
+        ? input.shortcutMode
+        : null,
     reduceMotion:
       typeof input.reduceMotion === "boolean"
         ? input.reduceMotion

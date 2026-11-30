@@ -1592,6 +1592,134 @@ a {
   background: rgba(255, 255, 255, 0.055);
 }
 
+.mode-choice-grid {
+  display: grid;
+  gap: 10px;
+}
+
+.mode-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #0d0f12;
+  text-align: left;
+  transition:
+    border-color 240ms var(--ease),
+    background 240ms var(--ease),
+    transform 240ms var(--ease);
+}
+
+.mode-choice:hover {
+  border-color: var(--line-strong);
+  background: #111318;
+  transform: translateY(-1px);
+}
+
+.mode-choice.recommended {
+  border-color: var(--acid-line);
+  background:
+    linear-gradient(120deg, rgba(212, 245, 106, 0.065), transparent 58%),
+    #0d0f12;
+}
+
+.mode-choice-icon {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  border-radius: 12px;
+  border: 1px solid var(--line-strong);
+  background: #121419;
+  color: var(--text-dim);
+  display: grid;
+  place-items: center;
+}
+
+.mode-choice.recommended .mode-choice-icon {
+  color: var(--acid);
+  border-color: var(--acid-line);
+  background: var(--acid-wash);
+}
+
+.mode-choice-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.mode-choice-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mode-choice-title {
+  font-size: 14px;
+  font-weight: 560;
+  letter-spacing: -0.012em;
+}
+
+.mode-choice-badge {
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--text-faint);
+  font-family: var(--sans);
+  font-size: 9.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.mode-choice.recommended .mode-choice-badge {
+  color: var(--acid);
+  border-color: var(--acid-line);
+  background: var(--acid-wash);
+}
+
+.mode-choice-copy {
+  margin-top: 5px;
+  color: var(--text-dim);
+  font-size: 11.5px;
+  line-height: 1.5;
+  max-width: 58ch;
+}
+
+.mode-segment {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #0c0d10;
+  flex-shrink: 0;
+}
+
+.mode-segment button {
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  color: var(--text-faint);
+  font-family: var(--sans);
+  font-size: 10px;
+  font-weight: 500;
+  transition:
+    color 200ms var(--ease),
+    background 200ms var(--ease);
+}
+
+.mode-segment button:hover {
+  color: var(--text-dim);
+}
+
+.mode-segment button.active {
+  background: var(--acid);
+  color: var(--acid-ink);
+  font-weight: 620;
+}
+
 .form-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -2021,6 +2149,27 @@ a {
 /* --------------------------------------------------------------------------
    Shortcuts
 -------------------------------------------------------------------------- */
+
+.shortcut-mode-summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 13px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.012);
+  color: var(--text-dim);
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+
+.shortcut-mode-summary .status-pill {
+  height: 22px;
+  color: var(--acid);
+  border-color: var(--acid-line);
+  background: var(--acid-wash);
+}
 
 .shortcut-setup {
   display: flex;

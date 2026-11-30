@@ -193,6 +193,14 @@ Use headphones. If speakers are loud enough to reach your microphone, the call w
 
 The first eight sounds get `Ctrl+Shift+1` through `Ctrl+Shift+8` by default. Change a shortcut from a sound's edit panel or by right-clicking a sound.
 
+On first launch, Sidetone asks how shortcuts should behave:
+
+- **Press:** each shortcut press plays the entire sound. Works globally.
+- **Toggle:** press once to start, press the same shortcut again to stop. Works globally.
+- **Hold:** sound plays while the key is held. Key release is only exposed to the focused app on GNOME Wayland, so this mode works while Sidetone is focused.
+
+The choice is remembered. Change it later under **Settings → Shortcut behavior**.
+
 Shortcuts are registered globally while Sidetone is running. If another app owns a shortcut, Sidetone reports the conflict in the shortcuts panel.
 
 On Wayland, Electron asks the desktop's GlobalShortcuts portal for permission. Some GNOME sessions reject that request. When that happens, Sidetone offers a one-click fallback: it writes the shortcuts into GNOME's own custom keybindings under **Settings > Keyboard > Custom Shortcuts**. Those bindings call a small local socket, so they still work while Discord is focused. Remove them again from the Shortcuts panel. The app must be running for either shortcut method to fire.

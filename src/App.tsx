@@ -13,6 +13,7 @@ import type {
   RoutingStatus,
   Settings,
   ShortcutConflict,
+  ShortcutMode,
   ShortcutState,
   Sound,
 } from "./types";
@@ -23,7 +24,11 @@ import {
   formatClock,
   pluralize,
 } from "./lib/format";
-import { isTypingTarget, matchesLocalHotkey } from "./lib/hotkeys";
+import {
+  isTypingTarget,
+  matchesLocalHotkey,
+  modifiersMatch,
+} from "./lib/hotkeys";
 import { Sidebar } from "./components/Sidebar";
 import { Titlebar } from "./components/Titlebar";
 import { SoundCard } from "./components/SoundCard";
@@ -36,6 +41,7 @@ import { ContextMenu } from "./components/ContextMenu";
 import { ToastStack, type ToastItem, type ToastTone } from "./components/ToastStack";
 import { DropOverlay } from "./components/DropOverlay";
 import { RoutingBanner } from "./components/RoutingBanner";
+import { ShortcutModeModal } from "./components/ShortcutModeModal";
 
 const bridge = getBridge();
 const platform = bridge.platform;
@@ -54,6 +60,7 @@ const initialSettings: Settings = {
   monitor: true,
   voiceChat: false,
   micSource: "",
+  shortcutMode: null,
   reduceMotion: false,
 };
 
@@ -129,6 +136,7 @@ export default function App() {
   const [playingCounts, setPlayingCounts] = useState<Record<string, number>>(
     {},
   );
+  const playingRef = useRef<Record<string, number>>({});
   const [playTokens, setPlayTokens] = useState<Record<string, number>>({});
   const [nowPlaying, setNowPlaying] = useState<Sound | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -171,6 +179,10 @@ export default function App() {
   useEffect(() => {
     devicesRef.current = devices;
   }, [devices]);
+
+  useEffect(() => {
+    playingRef.current = playingCounts;
+  }, [playingCounts]);
 
   const pushToast = useCallback(
     (input: {
@@ -271,6 +283,28 @@ export default function App() {
       void bridge.saveSettings(next);
     }, 220);
   }, []);
+
+  const chooseShortcutMode = useCallback(
+    (mode: ShortcutMode) => {
+      patchSettings({ shortcutMode: mode });
+      if (mode === "hold") {
+        pushToast({
+          title: "Hold mode is on",
+          message:
+            "Hold works while Sidetone is focused. Use Toggle if you want system-wide start and stop.",
+          tone: "info",
+          duration: 7000,
+        });
+      } else if (mode === "toggle") {
+        pushToast({
+          title: "Toggle mode is on",
+          message: "Press a shortcut to start. Press it again to stop.",
+          tone: "success",
+        });
+      }
+    },
+    [patchSettings, pushToast],
+  );
 
   useEffect(() => {
     return () => {
@@ -419,6 +453,27 @@ export default function App() {
     mixerRef.current?.stopAll();
     setPlayingCounts({});
   }, []);
+
+  const stopSound = useCallback((soundId: string) => {
+    engineRef.current?.stopSound(soundId);
+    mixerRef.current?.stopSound(soundId);
+  }, []);
+
+  const handleShortcut = useCallback(
+    (soundId: string) => {
+      const sound = soundsRef.current.find((item) => item.id === soundId);
+      if (!sound) return;
+      if (
+        settingsRef.current.shortcutMode === "toggle" &&
+        (playingRef.current[soundId] ?? 0) > 0
+      ) {
+        stopSound(soundId);
+        return;
+      }
+      playSound(sound);
+    },
+    [playSound, stopSound],
+  );
 
   useEffect(() => {
     let alive = true;
@@ -583,30 +638,84 @@ export default function App() {
 
   useEffect(() => {
     return bridge.onHotkey((id) => {
-      const sound = soundsRef.current.find((item) => item.id === id);
-      if (sound) playSound(sound);
+      if (modal) return;
+      if (!settingsRef.current.shortcutMode) return;
+      if (isTypingTarget(document.activeElement)) return;
+      if (settingsRef.current.shortcutMode === "hold") return;
+      handleShortcut(id);
     });
-  }, [playSound]);
+  }, [handleShortcut, modal]);
 
   useEffect(() => {
     return bridge.onControlStop(stopAll);
   }, [stopAll]);
 
   useEffect(() => {
-    if (isDesktop) return;
+    if (
+      isDesktop ||
+      !settings.shortcutMode ||
+      settings.shortcutMode === "hold"
+    ) {
+      return;
+    }
     const onKeyDown = (event: KeyboardEvent) => {
-      if (isTypingTarget(event.target)) return;
+      if (event.repeat || modal || isTypingTarget(event.target)) return;
       const sound = soundsRef.current.find((item) =>
         matchesLocalHotkey(event, item.hotkey),
       );
       if (sound) {
         event.preventDefault();
-        playSound(sound);
+        handleShortcut(sound.id);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [playSound]);
+  }, [handleShortcut, modal, settings.shortcutMode]);
+
+  useEffect(() => {
+    if (settings.shortcutMode !== "hold") return;
+    const held = new Set<string>();
+
+    const stopHeld = () => {
+      for (const id of held) stopSound(id);
+      held.clear();
+    };
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.repeat || modal || isTypingTarget(event.target)) return;
+      const sound = soundsRef.current.find((item) =>
+        matchesLocalHotkey(event, item.hotkey),
+      );
+      if (!sound || held.has(sound.id)) return;
+      event.preventDefault();
+      held.add(sound.id);
+      playSound(sound);
+    };
+
+    const onKeyUp = (event: KeyboardEvent) => {
+      for (const id of [...held]) {
+        const sound = soundsRef.current.find((item) => item.id === id);
+        if (!sound) continue;
+        if (
+          matchesLocalHotkey(event, sound.hotkey) ||
+          !modifiersMatch(event, sound.hotkey)
+        ) {
+          held.delete(id);
+          stopSound(id);
+        }
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", stopHeld);
+    return () => {
+      stopHeld();
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", stopHeld);
+    };
+  }, [modal, playSound, settings.shortcutMode, stopSound]);
 
   useEffect(() => {
     const mediaDevices = navigator.mediaDevices;
@@ -1513,6 +1622,7 @@ export default function App() {
             sounds={sounds}
             conflicts={conflicts}
             shortcutState={shortcutState}
+            shortcutMode={settings.shortcutMode ?? "press"}
             shortcutBusy={shortcutBusy}
             onInstallGnome={installGnomeShortcuts}
             onRemoveGnome={removeGnomeShortcuts}
@@ -1541,6 +1651,13 @@ export default function App() {
           onEdit={(sound) => setModal({ type: "edit", id: sound.id })}
           onFavorite={toggleFavorite}
           onDelete={(sound) => setModal({ type: "delete", id: sound.id })}
+        />
+      ) : null}
+
+      {!loading && settings.shortcutMode === null ? (
+        <ShortcutModeModal
+          sessionType={bridge.sessionType}
+          onSelect={chooseShortcutMode}
         />
       ) : null}
 

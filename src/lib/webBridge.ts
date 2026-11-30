@@ -29,6 +29,7 @@ const defaultSettings: Settings = {
   monitor: true,
   voiceChat: false,
   micSource: "",
+  shortcutMode: null,
   reduceMotion: false,
 };
 
@@ -133,6 +134,7 @@ export function createWebBridge(): SidetoneAPI {
   return {
     isElectron: false,
     platform: "linux",
+    sessionType: "browser",
     forceAppMixer: false,
     async loadLibrary() {
       state = readStore() ?? demoLibrary();

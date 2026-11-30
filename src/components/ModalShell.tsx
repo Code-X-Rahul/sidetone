@@ -8,6 +8,7 @@ type ModalShellProps = {
   title: string;
   subtitle?: string;
   wide?: boolean;
+  closable?: boolean;
   onClose: () => void;
   children: ReactNode;
 };
@@ -17,10 +18,12 @@ export function ModalShell({
   title,
   subtitle,
   wide = false,
+  closable = true,
   onClose,
   children,
 }: ModalShellProps) {
   useEffect(() => {
+    if (!closable) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.stopPropagation();
@@ -29,7 +32,7 @@ export function ModalShell({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
+  }, [closable, onClose]);
 
   return createPortal(
     <motion.div
@@ -39,7 +42,7 @@ export function ModalShell({
       exit={{ opacity: 0 }}
       transition={{ duration: 0.16 }}
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (closable && event.target === event.currentTarget) onClose();
       }}
     >
       <motion.div
@@ -58,9 +61,11 @@ export function ModalShell({
             <h2 className="modal-title">{title}</h2>
             {subtitle ? <p className="modal-sub">{subtitle}</p> : null}
           </div>
-          <button className="modal-close" onClick={onClose} aria-label="Close">
-            <X size={16} weight="regular" />
-          </button>
+          {closable ? (
+            <button className="modal-close" onClick={onClose} aria-label="Close">
+              <X size={16} weight="regular" />
+            </button>
+          ) : null}
         </div>
         {children}
       </motion.div>

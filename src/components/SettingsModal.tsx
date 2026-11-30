@@ -9,7 +9,7 @@ import {
   SpeakerHigh,
   WarningCircle,
 } from "@phosphor-icons/react";
-import type { RoutingStatus, Settings } from "../types";
+import type { RoutingStatus, Settings, ShortcutMode } from "../types";
 import { ModalShell } from "./ModalShell";
 import { Switch } from "./Switch";
 
@@ -572,6 +572,36 @@ export function SettingsModal({
             onChange={(checked) => onChangeSettings({ reduceMotion: checked })}
             label="Reduce motion"
           />
+        </div>
+        <div className="settings-row">
+          <div>
+            <div className="settings-row-title">Shortcut behavior</div>
+            <div className="settings-row-copy">
+              Press plays the whole sound. Toggle starts and stops. Hold works
+              while Sidetone is focused.
+            </div>
+          </div>
+          <div className="mode-segment">
+            {(
+              [
+                ["press", "Press"],
+                ["toggle", "Toggle"],
+                ["hold", "Hold"],
+              ] as const
+            ).map(([mode, label]) => (
+              <button
+                key={mode}
+                className={
+                  (settings.shortcutMode ?? "press") === mode ? "active" : ""
+                }
+                onClick={() =>
+                  onChangeSettings({ shortcutMode: mode as ShortcutMode })
+                }
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="settings-row">
           <div>

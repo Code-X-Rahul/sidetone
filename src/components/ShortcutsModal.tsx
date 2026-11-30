@@ -5,7 +5,12 @@ import {
   Play,
   WarningCircle,
 } from "@phosphor-icons/react";
-import type { ShortcutConflict, ShortcutState, Sound } from "../types";
+import type {
+  ShortcutConflict,
+  ShortcutMode,
+  ShortcutState,
+  Sound,
+} from "../types";
 import { formatHotkey, formatHotkeyLong } from "../lib/format";
 import { ModalShell } from "./ModalShell";
 
@@ -13,6 +18,7 @@ type ShortcutsModalProps = {
   sounds: Sound[];
   conflicts: ShortcutConflict[];
   shortcutState: ShortcutState | null;
+  shortcutMode: ShortcutMode;
   shortcutBusy: boolean;
   onClose: () => void;
   onPlay: (sound: Sound) => void;
@@ -25,6 +31,7 @@ export function ShortcutsModal({
   sounds,
   conflicts,
   shortcutState,
+  shortcutMode,
   shortcutBusy,
   onClose,
   onPlay,
@@ -46,6 +53,23 @@ export function ShortcutsModal({
       wide
       onClose={onClose}
     >
+      <div className="shortcut-mode-summary">
+        <span className="status-pill">
+          {shortcutMode === "press"
+            ? "Press"
+            : shortcutMode === "toggle"
+              ? "Toggle"
+              : "Hold"}
+        </span>
+        <span>
+          {shortcutMode === "press"
+            ? "Each press plays the full sound."
+            : shortcutMode === "toggle"
+              ? "Press once to start. Press the same key again to stop."
+              : "Sound plays while the key is held, but only while Sidetone is focused."}
+        </span>
+      </div>
+
       {showSetup ? (
         <div className={`shortcut-setup ${gnomeActive ? "on" : ""}`}>
           <div className="shortcut-setup-icon">

@@ -51,10 +51,12 @@ export function isTypingTarget(target: EventTarget | null): boolean {
   );
 }
 
-export function matchesLocalHotkey(event: KeyboardEvent, hotkey: string): boolean {
+export function modifiersMatch(
+  event: KeyboardEvent,
+  hotkey: string,
+): boolean {
   if (!hotkey) return false;
   const parts = hotkey.split("+");
-  const key = parts[parts.length - 1];
   const wantsCtrl =
     parts.includes("CommandOrControl") ||
     parts.includes("Control") ||
@@ -64,5 +66,20 @@ export function matchesLocalHotkey(event: KeyboardEvent, hotkey: string): boolea
   if (event.ctrlKey !== wantsCtrl && event.metaKey !== wantsCtrl) return false;
   if (event.shiftKey !== wantsShift) return false;
   if (event.altKey !== wantsAlt) return false;
-  return event.key.toUpperCase() === key.toUpperCase();
+  return true;
+}
+
+export function matchesLocalHotkey(event: KeyboardEvent, hotkey: string): boolean {
+  if (!modifiersMatch(event, hotkey)) return false;
+  const parts = hotkey.split("+");
+  const key = parts[parts.length - 1];
+  const keyCode = /^[0-9]$/.test(key)
+    ? `Digit${key}`
+    : /^[a-z]$/i.test(key)
+      ? `Key${key.toUpperCase()}`
+      : key;
+  return (
+    event.code === keyCode ||
+    event.key.toUpperCase() === key.toUpperCase()
+  );
 }

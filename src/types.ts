@@ -14,6 +14,8 @@ export type Sound = {
   plays: number;
 };
 
+export type ShortcutMode = "press" | "toggle" | "hold";
+
 export type Settings = {
   masterVolume: number;
   outputDeviceId: string;
@@ -23,6 +25,7 @@ export type Settings = {
   monitor: boolean;
   voiceChat: boolean;
   micSource: string;
+  shortcutMode: ShortcutMode | null;
   reduceMotion: boolean;
 };
 
@@ -99,6 +102,7 @@ export type AnalyzePayload = {
 export type SidetoneAPI = {
   isElectron: boolean;
   platform: string;
+  sessionType: string;
   forceAppMixer?: boolean;
   loadLibrary: () => Promise<LibraryPayload>;
   importFiles: (files: File[]) => Promise<ImportResult>;

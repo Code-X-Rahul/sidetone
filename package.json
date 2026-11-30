@@ -1,0 +1,76 @@
+{
+  "name": "sidetone",
+  "productName": "Sidetone",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A soundboard that routes into your voice chat.",
+  "author": "Rahul Rajput",
+  "license": "MIT",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "concurrently -k -s first \"vite --port 5173 --strictPort\" \"wait-on http://127.0.0.1:5173 && cross-env VITE_DEV_SERVER_URL=http://127.0.0.1:5173 electron .\"",
+    "dev:web": "vite --port 5173",
+    "build": "tsc --noEmit && vite build",
+    "start": "electron .",
+    "preview": "vite preview --port 4173",
+    "dist": "npm run build && electron-builder",
+    "dist:dir": "npm run build && electron-builder --dir"
+  },
+  "dependencies": {
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "@fontsource-variable/space-grotesk": "^5.3.0",
+    "@phosphor-icons/react": "^2.1.10",
+    "motion": "^14.14.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^24.10.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "concurrently": "^10.0.7",
+    "cross-env": "^10.1.0",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.0",
+    "wait-on": "^9.5.1"
+  },
+  "build": {
+    "appId": "com.sidetone.app",
+    "productName": "Sidetone",
+    "asar": true,
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "resources/demo",
+        "to": "demo",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "AudioVideo",
+      "icon": "build/icon.png",
+      "synopsis": "A soundboard that routes into your voice chat",
+      "description": "Sidetone stores your sound effects, gives them global hotkeys, and routes them into Discord, Zoom, or any other app through a virtual microphone."
+    }
+  }
+}

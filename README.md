@@ -2,7 +2,9 @@
 
 A local soundboard that can play into Discord, Zoom, or any other app that accepts a microphone.
 
-Sidetone stores your sounds, gives each one a global shortcut, and mixes the board into a virtual microphone on Linux. The virtual mic carries both your real voice and the sound effects, so other people hear the board exactly when you fire it.
+Sidetone stores your sounds, gives each one a global shortcut, and mixes the board into a virtual microphone. The virtual mic carries both your real voice and the sound effects, so other people hear the board exactly when you fire it.
+
+Linux uses PipeWire. macOS uses BlackHole. Windows uses VB-Cable. On macOS and Windows the app captures your microphone and mixes it in itself, so there is no VoiceMeeter, no aggregate device, and no manual mic routing.
 
 ![Sidetone soundboard](docs/screenshot.png)
 
@@ -14,17 +16,25 @@ Sidetone stores your sounds, gives each one a global shortcut, and mixes the boa
 - A GNOME custom-keybinding fallback for desktops that block app-level shortcuts
 - Collections, favorites, search, recent plays, and per-sound volume
 - Waveform previews generated from the actual audio
-- A PipeWire virtual microphone that mixes your real mic with the board
+- A virtual microphone that mixes your real mic with the board
+- One-time guided virtual audio driver install on macOS and Windows
 - Optional local monitoring so you hear what the call hears
 - No account, no cloud, no uploads
 
 ## Requirements
 
-- Linux with PipeWire and `pactl` for virtual mic routing
-- Node.js 22.12 or newer
+- Linux with PipeWire and `pactl`
+- macOS with BlackHole 2ch, installed from the Routing panel
+- Windows 10/11 with VB-Cable, installed from the Routing panel
+- Node.js 22.12 or newer for development
 - `ffprobe` is optional; it makes imported sound durations show up immediately
 
-The soundboard itself runs anywhere Electron runs. The virtual mic feature is Linux/PipeWire only for now.
+The macOS and Windows driver links point at the official BlackHole and VB-Cable installers. Admin approval is required once.
+
+- BlackHole 2ch, GPL-3.0: https://existential.audio/blackhole/
+- VB-Cable, donationware: https://vb-audio.com/Cable/
+
+VB-Cable's license does not permit integrating its package into another installer without permission from VB-Audio. Sidetone downloads the official package and opens the official installer rather than bundling or modifying it, but obtain permission from VB-Audio before distributing a commercial build.
 
 ## Run it
 
@@ -40,11 +50,20 @@ npm run build
 npm start
 ```
 
-Build a Linux AppImage and Debian package with:
+Build for the current platform with:
 
 ```bash
 npm run dist
 ```
+
+Platform-specific packaging:
+
+```bash
+npm run dist:mac
+npm run dist:win
+```
+
+Build macOS packages on macOS and Windows packages on Windows. Distribution builds should be signed and notarized; this repository does not include signing certificates.
 
 Or build an unpacked app without creating installers:
 
@@ -60,12 +79,20 @@ npm run dev:web
 
 ## Route it into Discord
 
-1. Open **Routing** from the sidebar or the gear icon and click **Enable routing**.
-   Sidetone creates a virtual sink called `Sidetone_Bus` and loops your microphone into it.
-2. In Discord, open **Voice & Video** and set **Input Device** to **Monitor of Sidetone_Bus**.
-3. Set **Input Profile** to **Custom**, then turn off noise suppression, echo cancellation, and automatic gain control. Discord's cleanup can swallow music.
-4. Flip **Voice chat** on in the bottom dock.
-5. Fire a sound with a global shortcut or by clicking a card.
+1. Open **Routing** from the sidebar or the gear icon.
+2. Complete the one-time virtual device setup:
+   - **Linux:** click **Enable routing**. Sidetone creates `Sidetone_Bus` and loops your mic into it.
+   - **macOS:** click **Install virtual audio device**. Sidetone downloads BlackHole and installs it with an admin prompt.
+   - **Windows:** click **Install virtual audio device**. Sidetone downloads VB-Cable and opens its installer. Approve the driver and reboot if Windows asks.
+3. In Discord, open **Voice & Video** and set **Input Device** to:
+   - Linux: **Monitor of Sidetone_Bus**
+   - macOS: **BlackHole 2ch**
+   - Windows: **CABLE Output**
+4. Set **Input Profile** to **Custom**, then turn off noise suppression, echo cancellation, and automatic gain control. Discord's cleanup can swallow music.
+5. Flip **Voice chat** on in the bottom dock.
+6. Fire a sound with a global shortcut or by clicking a card.
+
+On macOS and Windows, Sidetone captures your microphone itself and mixes it with the board. You do not need VoiceMeeter, an aggregate device, or a multi-output device.
 
 Use headphones. If speakers are loud enough to reach your microphone, the call will hear the board twice.
 
@@ -81,14 +108,19 @@ Sidetone also has `SIDETONE_FORCE_PORTAL_FAILURE=1` for testing the GNOME fallba
 
 ## How the routing works
 
-Sidetone asks PipeWire for two modules:
+**Linux:** Sidetone asks PipeWire for a null sink named `sidetone_bus` and a loopback from your microphone into that sink. The app plays sounds to the sink. Discord captures `sidetone_bus.monitor`, which contains your mic plus the board.
 
-- a null sink named `sidetone_bus`
-- a loopback from your default microphone into that sink
+**macOS and Windows:** Sidetone creates one Web Audio graph. Your microphone and the soundboard share a mix bus. The mixed stream is played to the virtual audio output (BlackHole 2ch or CABLE Input) and a monitor-only copy of the board is played to your headphones. The call app captures the virtual input (BlackHole 2ch or CABLE Output).
 
-The app plays sounds to `sidetone_bus` with `HTMLMediaElement.setSinkId()`. Discord captures `sidetone_bus.monitor`, which contains your microphone plus the board. When local monitoring is on, Sidetone also plays a second copy to your speakers or headphones.
+The virtual audio device is installed once. The mixer and all audio stay local. Nothing is uploaded.
 
-Nothing is uploaded. All processing stays on the machine.
+## Platform notes
+
+The macOS and Windows routing paths are implemented but could not be tested from this Linux workspace. Validate the BlackHole and VB-Cable installers, microphone permission prompts, and device names on the target OS before distributing builds.
+
+On Linux, `SIDETONE_FORCE_APP_MIXER=1` makes the app use the macOS/Windows mic-mixing path against the PipeWire bus for local testing.
+
+The Windows VB-Cable installer opens its own window and may require a reboot. The macOS BlackHole package installs through the system authorization prompt. Neither driver is bundled with Sidetone; the app downloads the official installer on demand and verifies its SHA-256 checksum.
 
 ## Data
 
@@ -107,12 +139,13 @@ The app seeds eight original demo sounds on first launch. Deleting a sound remov
 
 ```text
 electron/
-  main.cjs        window, storage, global shortcuts, PipeWire routing
+  main.cjs        window, storage, global shortcuts, routing, driver installs
   preload.cjs     safe renderer bridge
 src/
   App.tsx         application state and layout
   components/     sound cards, routing panel, modals, transport
-  lib/audio.ts    playback, blob caching, waveform analysis
+  lib/audio.ts    local playback, blob caching, waveform analysis
+  lib/mixer.ts    mic + board mixing for macOS and Windows
   lib/bridge.ts   Electron or browser adapter
 resources/
   demo/           generated demo sounds
@@ -120,7 +153,8 @@ resources/
 
 ## Known limits
 
-- Virtual mic routing is Linux/PipeWire only.
+- macOS and Windows require a one-time virtual audio driver install and admin approval.
+- Signed and notarized installers are not included. Add certificates before public distribution.
 - Soundboard audio is stereo, not per-application routing.
 - Hotkeys are global but assigned one sound at a time.
 - There is no cloud sync or account system. The library is local by design.

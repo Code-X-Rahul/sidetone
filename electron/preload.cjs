@@ -3,6 +3,7 @@ const { contextBridge, ipcRenderer, webUtils } = require("electron");
 const api = {
   isElectron: true,
   platform: process.platform,
+  forceAppMixer: process.env.SIDETONE_FORCE_APP_MIXER === "1",
   loadLibrary: () => ipcRenderer.invoke("library:load"),
   importFiles: (files) => {
     const paths = Array.from(files)
@@ -25,6 +26,7 @@ const api = {
   enableRouting: (sourceName) =>
     ipcRenderer.invoke("routing:enable", sourceName),
   disableRouting: () => ipcRenderer.invoke("routing:disable"),
+  installRoutingDriver: () => ipcRenderer.invoke("routing:install-driver"),
   shortcutState: () => ipcRenderer.invoke("shortcuts:state"),
   installGnomeShortcuts: () =>
     ipcRenderer.invoke("shortcuts:install-gnome"),

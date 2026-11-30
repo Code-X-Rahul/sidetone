@@ -51,6 +51,10 @@ export function TransportBar({
 
   const voiceActive = settings.voiceChat;
   const routeSupported = Boolean(routing?.supported);
+  const virtualLabel =
+    routing?.platform === "linux"
+      ? "Sidetone Bus"
+      : routing?.driverName || "Virtual mic";
 
   return (
     <footer className="transport">
@@ -62,7 +66,7 @@ export function TransportBar({
           <div className="now-name">{nowPlaying ? nowPlaying.name : "Ready"}</div>
           <div className="now-meta">
             {nowPlaying
-              ? `${voiceActive ? "to sidetone bus" : "to system output"}${
+              ? `${voiceActive ? "to virtual mic" : "to system output"}${
                   playingCount > 1 ? ` · ${playingCount} voices` : ""
                 }`
               : "Click a card or use a hotkey"}
@@ -143,9 +147,9 @@ export function TransportBar({
             value="sidetone"
             disabled
             aria-label="Voice chat output"
-            title="Sounds are playing to the Sidetone Bus"
+            title={`Sounds are playing to ${virtualLabel}`}
           >
-            <option value="sidetone">Sidetone Bus</option>
+            <option value="sidetone">{virtualLabel}</option>
           </select>
         ) : (
           <select

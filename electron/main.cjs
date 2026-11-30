@@ -48,12 +48,28 @@ const AUDIO_EXTENSIONS = new Set([
 ]);
 const SINK_NAME = "sidetone_bus";
 const MAX_PEAKS = 72;
+const IS_MAC = process.platform === "darwin";
+const IS_WIN = process.platform === "win32";
+const BLACKHOLE_PATH = "/Library/Audio/Plug-Ins/HAL/BlackHole2ch.driver";
+const BLACKHOLE_NAME = "BlackHole 2ch";
+const BLACKHOLE_URL =
+  "https://existential.audio/downloads/BlackHole2ch-0.7.1.pkg";
+const BLACKHOLE_SHA256 =
+  "57b540f27a3e29c37e310e01bee0fdfab76733087e47f997ef9dccf851400dcf";
+const VBCABLE_NAME = "VB-Cable";
+const VBCABLE_OUTPUT = "CABLE Input";
+const VBCABLE_INPUT = "CABLE Output";
+const VBCABLE_URL =
+  "https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack46.zip";
+const VBCABLE_SHA256 =
+  "bc44e8974191a5a2427d6c979e2dab08dbb09925f3f435dfa2f0ba3e45b6eb90";
 
 const DEFAULT_SETTINGS = {
   masterVolume: 0.82,
   outputDeviceId: "default",
   monitorDeviceId: "default",
   voiceDeviceId: "",
+  micDeviceId: "default",
   monitor: true,
   voiceChat: false,
   micSource: "",
@@ -80,6 +96,8 @@ let controlServer = null;
 let controlSocketPath = "";
 let lastShortcutResults = [];
 let useGnomeShortcuts = false;
+let windowsDriverCache = { value: false, checkedAt: 0 };
+let driverInstalling = false;
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -119,6 +137,10 @@ function cleanSettings(input = {}) {
       typeof input.voiceDeviceId === "string"
         ? input.voiceDeviceId
         : DEFAULT_SETTINGS.voiceDeviceId,
+    micDeviceId:
+      typeof input.micDeviceId === "string"
+        ? input.micDeviceId
+        : DEFAULT_SETTINGS.micDeviceId,
     monitor:
       typeof input.monitor === "boolean"
         ? input.monitor
@@ -629,29 +651,252 @@ async function listPulseDevices() {
   };
 }
 
+function shellQuote(value) {
+  return `'${String(value).replace(/'/g, "'\\''")}'`;
+}
+
+function powershellQuote(value) {
+  return `'${String(value).replace(/'/g, "''")}'`;
+}
+
+async function downloadDriverFile(url, destination, expectedHash) {
+  const response = await fetch(url, { redirect: "follow" });
+  if (!response.ok) {
+    throw new Error(`Driver download failed with HTTP ${response.status}.`);
+  }
+  const buffer = Buffer.from(await response.arrayBuffer());
+  const hash = crypto.createHash("sha256").update(buffer).digest("hex");
+  if (expectedHash && hash !== expectedHash) {
+    throw new Error("Driver download checksum did not match.");
+  }
+  await fsp.writeFile(destination, buffer);
+  return hash;
+}
+
+async function windowsVirtualDriverInstalled(refresh = false) {
+  const now = Date.now();
+  if (!refresh && now - windowsDriverCache.checkedAt < 2000) {
+    return windowsDriverCache.value;
+  }
+
+  let installed = false;
+  const script = [
+    "$names = Get-PnpDevice -Class AudioEndpoint -Status OK -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FriendlyName;",
+    "$names -join '|'",
+  ].join(" ");
+  const result = await runCommand("powershell.exe", [
+    "-NoProfile",
+    "-NonInteractive",
+    "-Command",
+    script,
+  ]);
+  if (result.ok) {
+    installed = /CABLE Input|CABLE Output|VoiceMeeter Input|VoiceMeeter Output/i.test(
+      result.stdout,
+    );
+  }
+
+  if (!installed) {
+    const registry = await runCommand("reg", [
+      "query",
+      "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\MMDevices\\Audio\\Render",
+      "/s",
+      "/f",
+      "CABLE Input",
+    ]);
+    installed = registry.ok && /CABLE Input/i.test(registry.stdout);
+  }
+
+  windowsDriverCache = { value: installed, checkedAt: now };
+  return installed;
+}
+
+async function virtualDriverInstalled(refresh = false) {
+  if (IS_MAC) return fs.existsSync(BLACKHOLE_PATH);
+  if (IS_WIN) return windowsVirtualDriverInstalled(refresh);
+  return process.platform === "linux";
+}
+
+async function installMacDriver() {
+  const temp = await fsp.mkdtemp(
+    path.join(app.getPath("temp"), "sidetone-driver-"),
+  );
+  const pkg = path.join(temp, "BlackHole2ch.pkg");
+  const scriptPath = path.join(temp, "install.sh");
+
+  try {
+    await downloadDriverFile(BLACKHOLE_URL, pkg, BLACKHOLE_SHA256);
+    const script = [
+      "#!/bin/sh",
+      "set -e",
+      `/usr/sbin/installer -pkg ${shellQuote(pkg)} -target /`,
+      "/usr/bin/killall coreaudiod >/dev/null 2>&1 || true",
+      "",
+    ].join("\n");
+    await fsp.writeFile(scriptPath, script, { mode: 0o700 });
+    const appleScript = `do shell script "/bin/sh ${shellQuote(scriptPath)}" with administrator privileges`;
+    await execFileAsync("osascript", ["-e", appleScript], {
+      timeout: 300000,
+      maxBuffer: 1024 * 1024 * 4,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 1600));
+    return {
+      ok: true,
+      message: `${BLACKHOLE_NAME} is installed. Select it in your call app.`,
+      status: await routingStatus(),
+    };
+  } finally {
+    await fsp.rm(temp, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+async function installWindowsDriver() {
+  const temp = await fsp.mkdtemp(
+    path.join(app.getPath("temp"), "sidetone-driver-"),
+  );
+  const zip = path.join(temp, "VBCABLE_Driver_Pack46.zip");
+  const extractDir = path.join(temp, "vbcable");
+
+  try {
+    await downloadDriverFile(VBCABLE_URL, zip, VBCABLE_SHA256);
+    const expand = [
+      `Expand-Archive -LiteralPath ${powershellQuote(zip)}`,
+      `-DestinationPath ${powershellQuote(extractDir)} -Force`,
+    ].join(" ");
+    await execFileAsync(
+      "powershell.exe",
+      ["-NoProfile", "-NonInteractive", "-Command", expand],
+      { timeout: 120000 },
+    );
+
+    let setup = path.join(extractDir, "VBCABLE_Setup_x64.exe");
+    if (!fs.existsSync(setup)) {
+      setup = path.join(extractDir, "VBCABLE_Setup.exe");
+    }
+    if (!fs.existsSync(setup)) {
+      throw new Error("The VB-Cable installer was not found in the package.");
+    }
+
+    const elevated = `Start-Process -FilePath ${powershellQuote(setup)} -Verb RunAs -Wait`;
+    await execFileAsync(
+      "powershell.exe",
+      [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-Command",
+        elevated,
+      ],
+      { timeout: 600000, maxBuffer: 1024 * 1024 * 4 },
+    );
+
+    windowsDriverCache = { value: false, checkedAt: 0 };
+    let installed = false;
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      installed = await windowsVirtualDriverInstalled(true);
+      if (installed) break;
+    }
+    return {
+      ok: true,
+      needsRestart: !installed,
+      message: installed
+        ? `${VBCABLE_NAME} is installed. Select ${VBCABLE_INPUT} in your call app.`
+        : "The VB-Cable installer finished. Reboot if Windows asks, then refresh devices.",
+      status: await routingStatus(),
+    };
+  } finally {
+    await fsp.rm(temp, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+async function installVirtualDriver() {
+  if (driverInstalling) {
+    return {
+      ok: false,
+      message: "A virtual audio driver install is already running.",
+      status: await routingStatus(),
+    };
+  }
+  if (!IS_MAC && !IS_WIN) {
+    return {
+      ok: false,
+      message: "This platform does not need a separate virtual audio driver.",
+      status: await routingStatus(),
+    };
+  }
+
+  driverInstalling = true;
+  try {
+    return IS_MAC ? await installMacDriver() : await installWindowsDriver();
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "The virtual audio driver could not be installed.",
+      status: await routingStatus(),
+    };
+  } finally {
+    driverInstalling = false;
+  }
+}
+
 async function routingStatus() {
+  if (IS_MAC || IS_WIN) {
+    const installed = await virtualDriverInstalled();
+    return {
+      platform: process.platform,
+      available: true,
+      supported: true,
+      active: installed,
+      sink: installed,
+      loopback: false,
+      driverInstalled: installed,
+      driverName: IS_MAC ? BLACKHOLE_NAME : VBCABLE_NAME,
+      canInstall: !installed,
+      virtualInputLabel: IS_MAC ? BLACKHOLE_NAME : VBCABLE_INPUT,
+      virtualOutputLabel: IS_MAC ? BLACKHOLE_NAME : VBCABLE_OUTPUT,
+      sinks: [],
+      sources: [],
+      modules: [],
+      message: installed
+        ? ""
+        : "Install the virtual audio device once to route your mic and the board into any app.",
+    };
+  }
+
   if (process.platform !== "linux") {
     return {
+      platform: process.platform,
       available: false,
       supported: false,
       active: false,
       sink: false,
       loopback: false,
+      driverInstalled: false,
+      driverName: "",
+      canInstall: false,
       sinks: [],
       sources: [],
       modules: [],
-      message: "Virtual mic routing is currently implemented for Linux / PipeWire.",
+      message: "Virtual mic routing is not implemented on this platform.",
     };
   }
 
   const pulse = await listPulseDevices();
   if (!pulse.available) {
     return {
+      platform: "linux",
       available: false,
       supported: true,
       active: false,
       sink: false,
       loopback: false,
+      driverInstalled: false,
+      driverName: "PipeWire",
+      canInstall: false,
       sinks: [],
       sources: [],
       modules: [],
@@ -675,11 +920,17 @@ async function routingStatus() {
     : null;
 
   return {
+    platform: "linux",
     available: true,
     supported: true,
     active: Boolean(sinkModule && loopbackModule),
     sink: Boolean(sinkEntry),
     loopback: Boolean(loopbackModule),
+    driverInstalled: Boolean(sinkModule),
+    driverName: "PipeWire",
+    canInstall: false,
+    virtualInputLabel: `${SINK_NAME}.monitor`,
+    virtualOutputLabel: sinkEntry ? sinkEntry.description : "Sidetone_Bus",
     sinkName: SINK_NAME,
     sinkDescription: sinkEntry ? sinkEntry.description : "Sidetone_Bus",
     monitorSource: `${SINK_NAME}.monitor`,
@@ -691,6 +942,18 @@ async function routingStatus() {
 }
 
 async function enableRouting(sourceName) {
+  if (IS_MAC || IS_WIN) {
+    const status = await routingStatus();
+    if (!status.driverInstalled) {
+      return {
+        ok: false,
+        message: "Install the virtual audio device first.",
+        status,
+      };
+    }
+    return { ok: true, status };
+  }
+
   const pulse = await listPulseDevices();
   if (!pulse.available) {
     return {
@@ -766,6 +1029,10 @@ async function enableRouting(sourceName) {
 }
 
 async function disableRouting() {
+  if (IS_MAC || IS_WIN) {
+    return { ok: true, status: await routingStatus() };
+  }
+
   const pulse = await listPulseDevices();
   if (!pulse.available) return { ok: true };
 
@@ -957,6 +1224,7 @@ function registerIpc() {
     enableRouting(sourceName),
   );
   ipcMain.handle("routing:disable", async () => disableRouting());
+  ipcMain.handle("routing:install-driver", async () => installVirtualDriver());
 
   ipcMain.handle("shortcuts:state", async () => shortcutState());
   ipcMain.handle("shortcuts:install-gnome", async () =>

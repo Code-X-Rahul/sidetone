@@ -18,6 +18,7 @@ import type {
 } from "./types";
 import { getBridge, isDesktop } from "./lib/bridge";
 import { SoundEngine, analyzeAudio } from "./lib/audio";
+import { VirtualMicMixer } from "./lib/mixer";
 import {
   formatClock,
   pluralize,
@@ -37,12 +38,19 @@ import { DropOverlay } from "./components/DropOverlay";
 import { RoutingBanner } from "./components/RoutingBanner";
 
 const bridge = getBridge();
+const platform = bridge.platform;
+const isLinux = platform === "linux";
+const usesAppMixer =
+  platform === "darwin" ||
+  platform === "win32" ||
+  Boolean(bridge.forceAppMixer);
 
 const initialSettings: Settings = {
   masterVolume: 0.82,
   outputDeviceId: "default",
   monitorDeviceId: "default",
   voiceDeviceId: "",
+  micDeviceId: "default",
   monitor: true,
   voiceChat: false,
   micSource: "",
@@ -68,6 +76,39 @@ function findSinkDevice(devices: MediaDeviceInfo[]) {
     (device) =>
       device.kind === "audiooutput" && /sidetone/i.test(device.label),
   );
+}
+
+function findVirtualDevices(devices: MediaDeviceInfo[], platformId: string) {
+  const outputs = devices.filter(
+    (device) => device.kind === "audiooutput" && device.label,
+  );
+  const inputs = devices.filter(
+    (device) => device.kind === "audioinput" && device.label,
+  );
+
+  if (platformId === "darwin") {
+    return {
+      output: outputs.find((device) => /blackhole/i.test(device.label)),
+      input: inputs.find((device) => /blackhole/i.test(device.label)),
+    };
+  }
+  if (platformId === "win32") {
+    return {
+      output: outputs.find((device) =>
+        /CABLE Input|VoiceMeeter Input/i.test(device.label),
+      ),
+      input: inputs.find((device) =>
+        /CABLE Output|VoiceMeeter Output/i.test(device.label),
+      ),
+    };
+  }
+  return {
+    output: findSinkDevice(devices),
+    input: devices.find(
+      (device) =>
+        device.kind === "audioinput" && /sidetone.*monitor/i.test(device.label),
+    ),
+  };
 }
 
 export default function App() {
@@ -97,10 +138,13 @@ export default function App() {
 
   const engineRef = useRef<SoundEngine | null>(null);
   if (!engineRef.current) engineRef.current = new SoundEngine();
+  const mixerRef = useRef<VirtualMicMixer | null>(null);
+  if (!mixerRef.current) mixerRef.current = new VirtualMicMixer();
 
   const soundsRef = useRef<Sound[]>([]);
   const settingsRef = useRef<Settings>(initialSettings);
   const routingRef = useRef<RoutingStatus | null>(null);
+  const devicesRef = useRef<MediaDeviceInfo[]>([]);
   const shortcutStateRef = useRef<ShortcutState | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -123,6 +167,10 @@ export default function App() {
   useEffect(() => {
     shortcutStateRef.current = shortcutState;
   }, [shortcutState]);
+
+  useEffect(() => {
+    devicesRef.current = devices;
+  }, [devices]);
 
   const pushToast = useCallback(
     (input: {
@@ -271,9 +319,45 @@ export default function App() {
     }
   }, []);
 
+  const startAppMixer = useCallback(
+    async (outputId?: string, list?: MediaDeviceInfo[]) => {
+      const mixer = mixerRef.current;
+      if (!mixer) throw new Error("The virtual mic mixer is not available.");
+      const available = list ?? (await refreshDevices(true));
+      const virtual = findVirtualDevices(available, platform);
+      const id =
+        outputId ||
+        virtual.output?.deviceId ||
+        settingsRef.current.voiceDeviceId;
+      if (!id) {
+        throw new Error(
+          "The virtual audio device was not found. Install it, refresh devices, or reboot.",
+        );
+      }
+      const current = settingsRef.current;
+      await mixer.start(id, {
+        masterVolume: current.masterVolume,
+        monitor: current.monitor,
+        monitorDeviceId: current.monitorDeviceId,
+        micDeviceId: current.micDeviceId,
+      });
+      mixer.preload(soundsRef.current);
+      setVoiceSinkId(id);
+      patchSettings({ voiceDeviceId: id });
+      return {
+        outputId: id,
+        inputLabel:
+          virtual.input?.label ||
+          routingRef.current?.virtualInputLabel ||
+          "the virtual input",
+      };
+    },
+    [patchSettings, refreshDevices],
+  );
+
   const playSound = useCallback(
     (sound: Sound) => {
-      void engineRef.current?.play(sound, {
+      const callbacks = {
         onStart: () => {
           setNowPlaying(sound);
           setPlayingCounts((previous) => ({
@@ -308,20 +392,31 @@ export default function App() {
             return { ...previous, [sound.id]: current - 1 };
           });
         },
-        onError: (message) => {
+        onError: (message: string) => {
           pushToast({
             title: "Playback issue",
             message,
             tone: "warn",
           });
         },
-      });
+      };
+
+      if (
+        usesAppMixer &&
+        settingsRef.current.voiceChat &&
+        mixerRef.current?.isRunning()
+      ) {
+        void mixerRef.current.play(sound, callbacks);
+      } else {
+        void engineRef.current?.play(sound, callbacks);
+      }
     },
     [pushToast],
   );
 
   const stopAll = useCallback(() => {
     engineRef.current?.stopAll();
+    mixerRef.current?.stopAll();
     setPlayingCounts({});
   }, []);
 
@@ -344,8 +439,8 @@ export default function App() {
           outputDeviceId: data.settings.outputDeviceId,
           monitorDeviceId: data.settings.monitorDeviceId,
           monitor: data.settings.monitor,
-          voiceChat: data.settings.voiceChat,
-          voiceSinkId: data.settings.voiceDeviceId || null,
+          voiceChat: isLinux ? data.settings.voiceChat : false,
+          voiceSinkId: isLinux ? data.settings.voiceDeviceId || null : null,
         });
 
         for (const sound of data.sounds) {
@@ -384,43 +479,88 @@ export default function App() {
         routingRef.current = status;
 
         if (data.settings.voiceChat) {
-          if (status.supported && !status.active) {
-            const result = await bridge.enableRouting(
-              data.settings.micSource || undefined,
-            );
-            if (result.ok && result.status) {
-              status = result.status;
-              setRouting(status);
-              routingRef.current = status;
+          if (isLinux) {
+            if (status.supported && !status.active) {
+              const result = await bridge.enableRouting(
+                data.settings.micSource || undefined,
+              );
+              if (result.ok && result.status) {
+                status = result.status;
+                setRouting(status);
+                routingRef.current = status;
+              }
             }
-          }
 
-          if (status.active) {
-            const list = await refreshDevices(true);
-            if (!alive) return;
-            const sink = findSinkDevice(list);
-            const sinkId = sink?.deviceId || data.settings.voiceDeviceId;
-            if (sinkId) {
-              setVoiceSinkId(sinkId);
-              if (sink) patchSettings({ voiceDeviceId: sink.deviceId });
+            if (status.active) {
+              const list = await refreshDevices(true);
+              if (!alive) return;
+              const sink = findSinkDevice(list);
+              const sinkId = sink?.deviceId || data.settings.voiceDeviceId;
+              if (sinkId) {
+                setVoiceSinkId(sinkId);
+                if (sink) patchSettings({ voiceDeviceId: sink.deviceId });
+              } else {
+                patchSettings({ voiceChat: false });
+                pushToast({
+                  title: "Voice chat needs a quick reset",
+                  message:
+                    "The Sidetone Bus is running, but the app could not find it as an output. Open Routing, refresh devices, then turn Voice chat on again.",
+                  tone: "warn",
+                  duration: 7500,
+                });
+              }
             } else {
               patchSettings({ voiceChat: false });
               pushToast({
-                title: "Voice chat needs a quick reset",
+                title: "Voice chat is not routed",
                 message:
-                  "The Sidetone Bus is running, but the app could not find it as an output. Open Routing, refresh devices, then turn Voice chat on again.",
+                  "PipeWire did not have the Sidetone Bus. Open Routing and enable it again.",
+                tone: "warn",
+              });
+            }
+          } else if (usesAppMixer) {
+            if (!status.active) {
+              patchSettings({ voiceChat: false });
+              pushToast({
+                title: "Install the virtual audio device",
+                message:
+                  "Voice chat was on, but the virtual device is missing. Open Routing and install it once.",
                 tone: "warn",
                 duration: 7500,
               });
+            } else {
+              const list = await refreshDevices(true);
+              if (!alive) return;
+              const virtual = findVirtualDevices(list, platform);
+              if (!virtual.output) {
+                patchSettings({ voiceChat: false });
+                pushToast({
+                  title: "Virtual device not visible yet",
+                  message:
+                    "The driver is installed, but the output is not visible. Refresh devices, or reboot if the installer asked.",
+                  tone: "warn",
+                  duration: 7500,
+                });
+              } else {
+                try {
+                  await startAppMixer(virtual.output.deviceId, list);
+                } catch (error) {
+                  mixerRef.current?.stop();
+                  patchSettings({ voiceChat: false });
+                  pushToast({
+                    title: "Could not start virtual mic",
+                    message:
+                      error instanceof Error
+                        ? error.message
+                        : "The mixer could not start.",
+                    tone: "error",
+                    duration: 7500,
+                  });
+                }
+              }
             }
           } else {
             patchSettings({ voiceChat: false });
-            pushToast({
-              title: "Voice chat is not routed",
-              message:
-                "PipeWire did not have the Sidetone Bus. Open Routing and enable it again.",
-              tone: "warn",
-            });
           }
         }
       } catch (error) {
@@ -439,7 +579,7 @@ export default function App() {
     return () => {
       alive = false;
     };
-  }, [analyzeSound, patchSettings, pushToast, refreshDevices]);
+  }, [analyzeSound, patchSettings, pushToast, refreshDevices, startAppMixer]);
 
   useEffect(() => {
     return bridge.onHotkey((id) => {
@@ -484,8 +624,14 @@ export default function App() {
       outputDeviceId: settings.outputDeviceId,
       monitorDeviceId: settings.monitorDeviceId,
       monitor: settings.monitor,
-      voiceChat: settings.voiceChat,
-      voiceSinkId,
+      voiceChat: isLinux ? settings.voiceChat : false,
+      voiceSinkId: isLinux ? voiceSinkId : null,
+    });
+    mixerRef.current?.configure({
+      masterVolume: settings.masterVolume,
+      monitor: settings.monitor,
+      monitorDeviceId: settings.monitorDeviceId,
+      micDeviceId: settings.micDeviceId,
     });
   }, [
     settings.masterVolume,
@@ -493,6 +639,7 @@ export default function App() {
     settings.monitorDeviceId,
     settings.monitor,
     settings.voiceChat,
+    settings.micDeviceId,
     voiceSinkId,
   ]);
 
@@ -501,7 +648,14 @@ export default function App() {
   }, [settings.reduceMotion]);
 
   useEffect(() => {
-    if (!settings.voiceChat || !routing?.active || voiceSinkId) return;
+    if (
+      !isLinux ||
+      !settings.voiceChat ||
+      !routing?.active ||
+      voiceSinkId
+    ) {
+      return;
+    }
     const sink = findSinkDevice(devices);
     if (sink) {
       setVoiceSinkId(sink.deviceId);
@@ -554,6 +708,7 @@ export default function App() {
   useEffect(() => {
     return () => {
       engineRef.current?.stopAll();
+      mixerRef.current?.stop();
     };
   }, []);
 
@@ -680,6 +835,8 @@ export default function App() {
       }
       engineRef.current?.stopSound(sound.id);
       engineRef.current?.forget(sound.id);
+      mixerRef.current?.stopSound(sound.id);
+      mixerRef.current?.forget(sound.id);
       setSounds((previous) => previous.filter((item) => item.id !== sound.id));
       setPlayingCounts((previous) => {
         const next = { ...previous };
@@ -696,6 +853,73 @@ export default function App() {
       });
     },
     [nowPlaying?.id, pushToast, syncGnomeShortcuts],
+  );
+
+  const handleInstallDriver = useCallback(async () => {
+    if (routeBusy) return;
+    setRouteBusy(true);
+    const result = await bridge.installRoutingDriver();
+    if (result.status) {
+      setRouting(result.status);
+      routingRef.current = result.status;
+    }
+    if (result.ok) {
+      const list = await refreshDevices(true);
+      const virtual = findVirtualDevices(list, platform);
+      if (virtual.output) {
+        setVoiceSinkId(virtual.output.deviceId);
+        patchSettings({ voiceDeviceId: virtual.output.deviceId });
+      }
+      pushToast({
+        title: result.needsRestart
+          ? "Driver installed, reboot needed"
+          : "Virtual audio device ready",
+        message:
+          result.message ||
+          (result.needsRestart
+            ? "Reboot, then refresh devices and turn Voice chat on."
+            : "Turn Voice chat on, then select the virtual input in your call app."),
+        tone: result.needsRestart ? "warn" : "success",
+        duration: 8000,
+      });
+    } else {
+      pushToast({
+        title: "Could not install the virtual device",
+        message: result.message || "The installer did not finish.",
+        tone: "error",
+        duration: 8000,
+      });
+    }
+    setRouteBusy(false);
+  }, [
+    patchSettings,
+    pushToast,
+    refreshDevices,
+    routeBusy,
+  ]);
+
+  const handleMicDeviceChange = useCallback(
+    (deviceId: string) => {
+      patchSettings({ micDeviceId: deviceId });
+      if (!usesAppMixer || !settingsRef.current.voiceChat) return;
+      const list = devicesRef.current.length
+        ? devicesRef.current
+        : undefined;
+      void startAppMixer(undefined, list).catch((error) => {
+        mixerRef.current?.stop();
+        patchSettings({ voiceChat: false });
+        pushToast({
+          title: "Could not switch microphone",
+          message:
+            error instanceof Error
+              ? error.message
+              : "The virtual mic mixer could not restart.",
+          tone: "error",
+          duration: 7000,
+        });
+      });
+    },
+    [patchSettings, pushToast, startAppMixer],
   );
 
   const handleEnableRouting = useCallback(
@@ -751,6 +975,19 @@ export default function App() {
   );
 
   const handleDisableRouting = useCallback(async () => {
+    if (!isLinux) {
+      mixerRef.current?.stop();
+      setVoiceSinkId(null);
+      patchSettings({ voiceChat: false });
+      setRouteBusy(false);
+      pushToast({
+        title: "Virtual mic off",
+        message: `${routingRef.current?.driverName || "The virtual device"} stays installed for next time.`,
+        tone: "info",
+      });
+      return;
+    }
+
     setRouteBusy(true);
     const result = await bridge.disableRouting();
     if (result.status) {
@@ -775,9 +1012,30 @@ export default function App() {
     const status = await bridge.routingStatus();
     setRouting(status);
     routingRef.current = status;
-    if (!status.active) setVoiceSinkId(null);
-    void refreshDevices(false);
-  }, [refreshDevices]);
+    if (!status.active) {
+      setVoiceSinkId(null);
+    }
+    const list = await refreshDevices(status.active);
+    if (usesAppMixer && status.active) {
+      const virtual = findVirtualDevices(list, platform);
+      if (virtual.output) {
+        setVoiceSinkId(virtual.output.deviceId);
+        patchSettings({ voiceDeviceId: virtual.output.deviceId });
+      }
+    }
+  }, [patchSettings, refreshDevices]);
+
+  const openSettings = useCallback(() => {
+    const status = routingRef.current;
+    setSelectedSource(
+      status?.sourceName ||
+        settingsRef.current.micSource ||
+        status?.sources.find((source) => source.isDefault)?.name ||
+        status?.sources[0]?.name ||
+        "",
+    );
+    setModal({ type: "settings" });
+  }, []);
 
   const handleToggleVoiceChat = useCallback(async () => {
     if (!isDesktop) {
@@ -792,12 +1050,66 @@ export default function App() {
     if (routeBusy) return;
 
     if (settingsRef.current.voiceChat) {
+      mixerRef.current?.stop();
       patchSettings({ voiceChat: false });
       pushToast({
         title: "Voice chat off",
         message: "Sounds play through the system output again.",
         tone: "info",
       });
+      return;
+    }
+
+    if (usesAppMixer) {
+      setRouteBusy(true);
+      const current = routingRef.current;
+      if (!current?.active) {
+        pushToast({
+          title: "Install the virtual audio device",
+          message:
+            "Open Routing and install it once. After that, voice chat is a single toggle.",
+          tone: "warn",
+          duration: 7000,
+        });
+        openSettings();
+        setRouteBusy(false);
+        return;
+      }
+
+      try {
+        const list = await refreshDevices(true);
+        const virtual = findVirtualDevices(list, platform);
+        if (!virtual.output) {
+          throw new Error(
+            "The virtual audio device is not visible yet. Refresh devices, or reboot if the installer asked.",
+          );
+        }
+        const info = await startAppMixer(virtual.output.deviceId, list);
+        patchSettings({
+          voiceChat: true,
+          voiceDeviceId: virtual.output.deviceId,
+          monitor: true,
+        });
+        setRouteBusy(false);
+        pushToast({
+          title: "Voice chat is live",
+          message: `In Discord, choose ${info.inputLabel} as input and turn off noise suppression.`,
+          tone: "success",
+          duration: 7000,
+        });
+      } catch (error) {
+        mixerRef.current?.stop();
+        setRouteBusy(false);
+        pushToast({
+          title: "Could not start virtual mic",
+          message:
+            error instanceof Error
+              ? error.message
+              : "The virtual mic mixer could not start.",
+          tone: "error",
+          duration: 7500,
+        });
+      }
       return;
     }
 
@@ -852,19 +1164,14 @@ export default function App() {
       tone: "success",
       duration: 7000,
     });
-  }, [patchSettings, pushToast, refreshDevices, routeBusy]);
-
-  const openSettings = useCallback(() => {
-    const status = routingRef.current;
-    setSelectedSource(
-      status?.sourceName ||
-        settingsRef.current.micSource ||
-        status?.sources.find((source) => source.isDefault)?.name ||
-        status?.sources[0]?.name ||
-        "",
-    );
-    setModal({ type: "settings" });
-  }, []);
+  }, [
+    openSettings,
+    patchSettings,
+    pushToast,
+    refreshDevices,
+    routeBusy,
+    startAppMixer,
+  ]);
 
   const filteredSounds = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -1032,7 +1339,9 @@ export default function App() {
                 {voiceLive ? (
                   <button className="live-chip" onClick={openSettings}>
                     <span className="status-dot live" />
-                    Sidetone Bus
+                    {routing?.platform === "linux"
+                      ? "Sidetone Bus"
+                      : routing?.driverName || "Virtual mic"}
                   </button>
                 ) : null}
                 <select
@@ -1183,12 +1492,16 @@ export default function App() {
             settings={settings}
             routeBusy={routeBusy}
             isDesktop={isDesktop}
+            platform={platform}
+            voiceLive={voiceLive}
             onClose={() => setModal(null)}
             onEnableRouting={(source) => void handleEnableRouting(source)}
             onDisableRouting={() => void handleDisableRouting()}
+            onInstallDriver={() => void handleInstallDriver()}
             onRefreshRouting={() => void handleRefreshRouting()}
             onRefreshDevices={() => void refreshDevices(true)}
             onChangeSettings={patchSettings}
+            onChangeMicDevice={handleMicDeviceChange}
             onOpenShortcuts={() => setModal({ type: "shortcuts" })}
             selectedSource={selectedSource}
             onSelectedSourceChange={setSelectedSource}

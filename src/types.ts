@@ -19,6 +19,7 @@ export type Settings = {
   outputDeviceId: string;
   monitorDeviceId: string;
   voiceDeviceId: string;
+  micDeviceId: string;
   monitor: boolean;
   voiceChat: boolean;
   micSource: string;
@@ -47,11 +48,18 @@ export type ShortcutState = {
 };
 
 export type RoutingStatus = {
+  platform: string;
   available: boolean;
   supported: boolean;
   active: boolean;
   sink: boolean;
   loopback: boolean;
+  driverInstalled: boolean;
+  driverName: string;
+  canInstall: boolean;
+  needsRestart?: boolean;
+  virtualInputLabel?: string;
+  virtualOutputLabel?: string;
   sinkName?: string;
   sinkDescription?: string;
   monitorSource?: string;
@@ -60,6 +68,13 @@ export type RoutingStatus = {
   sinks: Array<{ name: string; description: string; isDefault?: boolean }>;
   sources: Array<{ name: string; description: string; isDefault?: boolean }>;
   modules: Array<{ id: string; name: string; args: string }>;
+};
+
+export type DriverInstallResult = {
+  ok: boolean;
+  message?: string;
+  needsRestart?: boolean;
+  status?: RoutingStatus;
 };
 
 export type LibraryPayload = {
@@ -84,6 +99,7 @@ export type AnalyzePayload = {
 export type SidetoneAPI = {
   isElectron: boolean;
   platform: string;
+  forceAppMixer?: boolean;
   loadLibrary: () => Promise<LibraryPayload>;
   importFiles: (files: File[]) => Promise<ImportResult>;
   updateSound: (
@@ -103,6 +119,7 @@ export type SidetoneAPI = {
     sourceName?: string,
   ) => Promise<{ ok: boolean; status?: RoutingStatus; message?: string }>;
   disableRouting: () => Promise<{ ok: boolean; status?: RoutingStatus }>;
+  installRoutingDriver: () => Promise<DriverInstallResult>;
   shortcutState: () => Promise<ShortcutState>;
   installGnomeShortcuts: () => Promise<{
     ok: boolean;

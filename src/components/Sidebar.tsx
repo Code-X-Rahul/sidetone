@@ -128,7 +128,9 @@ export function Sidebar({
           </div>
           <div className="route-title">
             {routingReady
-              ? "Sidetone Bus"
+              ? routing?.platform === "linux"
+                ? "Sidetone Bus"
+                : routing?.driverName || "Virtual device"
               : routingSupported
                 ? "Not routed yet"
                 : "Desktop only"}
@@ -137,7 +139,9 @@ export function Sidebar({
             {live
               ? "Your mic and the board are mixed. Any app can hear both."
               : routingReady
-                ? "Routing is set up. Flip Voice chat on in the dock."
+                ? routing?.platform === "linux"
+                  ? "Routing is set up. Flip Voice chat on in the dock."
+                  : "The virtual device is ready. Flip Voice chat on."
                 : routingSupported
                   ? "Send the board into Discord, Zoom, or any mic input."
                   : "Open the Sidetone desktop app to route into your voice chat."}

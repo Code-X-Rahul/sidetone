@@ -1,6 +1,7 @@
 import {
   ArrowsClockwise,
   Broadcast,
+  DownloadSimple,
   Headphones,
   Keyboard,
   Microphone,
@@ -18,12 +19,16 @@ type SettingsModalProps = {
   settings: Settings;
   routeBusy: boolean;
   isDesktop: boolean;
+  platform: string;
+  voiceLive: boolean;
   onClose: () => void;
   onEnableRouting: (source?: string) => void;
   onDisableRouting: () => void;
+  onInstallDriver: () => void;
   onRefreshRouting: () => void;
   onRefreshDevices: () => void;
   onChangeSettings: (patch: Partial<Settings>) => void;
+  onChangeMicDevice: (deviceId: string) => void;
   onOpenShortcuts: () => void;
   selectedSource: string;
   onSelectedSourceChange: (source: string) => void;
@@ -35,22 +40,29 @@ export function SettingsModal({
   settings,
   routeBusy,
   isDesktop,
+  platform,
+  voiceLive,
   onClose,
   onEnableRouting,
   onDisableRouting,
+  onInstallDriver,
   onRefreshRouting,
   onRefreshDevices,
   onChangeSettings,
+  onChangeMicDevice,
   onOpenShortcuts,
   selectedSource,
   onSelectedSourceChange,
 }: SettingsModalProps) {
+  const isAppMixer = platform === "darwin" || platform === "win32";
   const supported = Boolean(routing?.supported) && isDesktop;
+  const driverInstalled = Boolean(routing?.driverInstalled);
   const active = Boolean(routing?.active);
   const sourceChanged =
     Boolean(selectedSource) &&
     Boolean(routing?.sourceName) &&
     selectedSource !== routing?.sourceName;
+  const statusLive = isAppMixer ? voiceLive : active;
 
   const outputs = devices.filter(
     (device) => device.kind === "audiooutput" && device.label,
@@ -74,19 +86,61 @@ export function SettingsModal({
     }
   }
 
+  const microphones = devices.filter(
+    (device) =>
+      device.kind === "audioinput" &&
+      device.label &&
+      device.deviceId !== "default",
+  );
+  const seenMics = new Set<string>();
+  const micOptions = [
+    { id: "default", label: "System default" },
+    ...microphones
+      .filter((device) => {
+        if (seenMics.has(device.label)) return false;
+        seenMics.add(device.label);
+        return true;
+      })
+      .map((device) => ({ id: device.deviceId, label: device.label })),
+  ];
+  if (!micOptions.some((option) => option.id === settings.micDeviceId)) {
+    micOptions.push({ id: settings.micDeviceId, label: "Saved microphone" });
+  }
+
+  const virtualInputLabel =
+    devices.find(
+      (device) =>
+        device.kind === "audioinput" &&
+        (platform === "darwin"
+          ? /blackhole/i.test(device.label)
+          : /CABLE Output|VoiceMeeter Output/i.test(device.label)),
+    )?.label ||
+    routing?.virtualInputLabel ||
+    (platform === "darwin" ? "BlackHole 2ch" : "CABLE Output");
+
   const statusLabel = !supported
     ? "Unavailable"
     : routeBusy
       ? "Working"
-      : active
-        ? "Live"
-        : "Not routed";
+      : isAppMixer
+        ? driverInstalled
+          ? voiceLive
+            ? "Live"
+            : "Ready"
+          : "Driver missing"
+        : active
+          ? "Live"
+          : "Not routed";
 
   return (
     <ModalShell
       kicker="Audio"
       title="Routing"
-      subtitle="Sidetone builds a virtual microphone that carries your voice and the soundboard into any app."
+      subtitle={
+        isAppMixer
+          ? "Sidetone mixes your microphone and the board itself, then plays that mix into a virtual audio device."
+          : "Sidetone builds a virtual microphone that carries your voice and the soundboard into any app."
+      }
       wide
       onClose={onClose}
     >
@@ -97,39 +151,65 @@ export function SettingsModal({
             Virtual microphone
           </div>
           <span
-            className={`status-pill ${active ? "live" : supported ? "" : "warn"}`}
+            className={`status-pill ${
+              statusLive ? "live" : supported && (!isAppMixer || driverInstalled) ? "" : "warn"
+            }`}
           >
-            <span className={`status-dot ${active ? "live" : ""}`} />
+            <span className={`status-dot ${statusLive ? "live" : ""}`} />
             {statusLabel}
           </span>
         </div>
 
         <p className="settings-section-copy">
-          A local PipeWire bus mixes your microphone with the board. Discord, Zoom,
-          and browser calls can use the monitor of that bus as their input. Audio
-          never leaves this machine.
+          {isAppMixer
+            ? "No VoiceMeeter, no aggregate device, and no manual mic routing. Install the virtual audio device once, and Sidetone handles the mixing. Audio never leaves this machine."
+            : "A local PipeWire bus mixes your microphone with the board. Discord, Zoom, and browser calls can use the monitor of that bus as their input. Audio never leaves this machine."}
         </p>
 
         <div className="route-status-grid">
-          <div className={`route-status-card ${routing?.sink ? "on" : ""}`}>
+          <div
+            className={`route-status-card ${
+              isAppMixer ? (driverInstalled ? "on" : "") : routing?.sink ? "on" : ""
+            }`}
+          >
             <div className="route-status-icon">
               <PlugsConnected size={14} weight="bold" />
             </div>
             <div>
-              <div className="route-status-label">Virtual bus</div>
+              <div className="route-status-label">
+                {isAppMixer ? "Virtual device" : "Virtual bus"}
+              </div>
               <div className="route-status-value">
-                {routing?.sink ? "Sidetone Bus" : "Not created"}
+                {isAppMixer
+                  ? driverInstalled
+                    ? routing?.driverName || "Installed"
+                    : "Not installed"
+                  : routing?.sink
+                    ? "Sidetone Bus"
+                    : "Not created"}
               </div>
             </div>
           </div>
-          <div className={`route-status-card ${routing?.loopback ? "on" : ""}`}>
+          <div
+            className={`route-status-card ${
+              isAppMixer ? (voiceLive ? "on" : "") : routing?.loopback ? "on" : ""
+            }`}
+          >
             <div className="route-status-icon">
               <Microphone size={14} weight="bold" />
             </div>
             <div>
-              <div className="route-status-label">Mic loopback</div>
+              <div className="route-status-label">
+                {isAppMixer ? "Mic mixing" : "Mic loopback"}
+              </div>
               <div className="route-status-value">
-                {routing?.loopback ? "Mic mixed in" : "Not connected"}
+                {isAppMixer
+                  ? voiceLive
+                    ? "Sidetone is mixing"
+                    : "Starts with Voice chat"
+                  : routing?.loopback
+                    ? "Mic mixed in"
+                    : "Not connected"}
               </div>
             </div>
           </div>
@@ -140,12 +220,161 @@ export function SettingsModal({
             <WarningCircle size={14} weight="fill" />
             <span>
               {routing?.message ||
-                "Virtual mic routing is available in the Sidetone desktop app on Linux with PipeWire."}
+                "Virtual mic routing is available in the Sidetone desktop app."}
             </span>
           </div>
-        ) : null}
+        ) : isAppMixer ? (
+          driverInstalled ? (
+            <>
+              <div className="settings-select-row">
+                <label className="form-field">
+                  <span className="form-label">Microphone input</span>
+                  <select
+                    className="form-select"
+                    value={settings.micDeviceId}
+                    onChange={(event) =>
+                      onChangeMicDevice(event.target.value)
+                    }
+                  >
+                    {micOptions.map((option) => (
+                      <option key={option.id} value={option.id}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="form-hint">
+                    Choose your real microphone, not the virtual device. Your
+                    call app only sees the virtual device.
+                  </span>
+                </label>
 
-        {supported ? (
+                <div className="form-field">
+                  <span className="form-label">Maintenance</span>
+                  <button
+                    className="button-secondary"
+                    onClick={onRefreshRouting}
+                    style={{ height: 38, justifyContent: "flex-start" }}
+                  >
+                    <ArrowsClockwise size={13} weight="bold" />
+                    Refresh status
+                  </button>
+                  <span className="form-hint">
+                    The driver stays installed. Voice chat only starts the
+                    mixer.
+                  </span>
+                </div>
+              </div>
+
+              <div className="settings-actions">
+                {voiceLive ? (
+                  <button
+                    className="button-secondary"
+                    onClick={onDisableRouting}
+                    disabled={routeBusy}
+                  >
+                    Stop virtual mic
+                  </button>
+                ) : null}
+                {routing?.needsRestart ? (
+                  <span className="form-hint">
+                    Reboot to finish the driver install.
+                  </span>
+                ) : null}
+              </div>
+
+              <div className="instruction-list">
+                <div className="instruction">
+                  <span className="instruction-index">1</span>
+                  <span>
+                    The virtual device is installed as{" "}
+                    <strong>{routing?.driverName}</strong>. Sidetone plays the
+                    mixed mic and board into it.
+                  </span>
+                </div>
+                <div className="instruction">
+                  <span className="instruction-index">2</span>
+                  <span>
+                    In Discord, open <strong>Voice &amp; Video</strong>, then set{" "}
+                    <strong>Input Device</strong> to{" "}
+                    <strong>{virtualInputLabel}</strong>.
+                  </span>
+                </div>
+                <div className="instruction">
+                  <span className="instruction-index">3</span>
+                  <span>
+                    Set Input Profile to <strong>Custom</strong> and turn off
+                    noise suppression, echo cancellation, and automatic gain
+                    control. They can eat music.
+                  </span>
+                </div>
+                <div className="instruction">
+                  <span className="instruction-index">4</span>
+                  <span>
+                    Flip <strong>Voice chat</strong> on in the dock. The app
+                    mixes your mic and the board in real time.
+                  </span>
+                </div>
+              </div>
+
+              <div className="notice">
+                <Headphones size={14} weight="bold" />
+                <span>
+                  Use headphones. Sidetone mixes your real microphone, so
+                  speaker output can echo back into the call.
+                </span>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="notice">
+                <WarningCircle size={14} weight="fill" />
+                <span>
+                  Sidetone needs one virtual audio device. The app downloads the
+                  official driver and opens the system installer. macOS uses
+                  BlackHole and asks for your password. Windows opens the
+                  VB-Cable installer, where you approve the driver and reboot if
+                  Windows asks. This happens once.
+                </span>
+              </div>
+              <div className="settings-actions">
+                <button
+                  className="button-primary"
+                  onClick={onInstallDriver}
+                  disabled={routeBusy || !routing?.canInstall}
+                >
+                  <DownloadSimple size={14} weight="bold" />
+                  {routeBusy ? "Installing" : "Install virtual audio device"}
+                </button>
+                {routing?.message ? (
+                  <span className="form-hint">{routing.message}</span>
+                ) : null}
+              </div>
+              <div className="instruction-list">
+                <div className="instruction">
+                  <span className="instruction-index">1</span>
+                  <span>
+                    Install the virtual device above. This is the only system
+                    change Sidetone needs.
+                  </span>
+                </div>
+                <div className="instruction">
+                  <span className="instruction-index">2</span>
+                  <span>
+                    In Discord, set <strong>Input Device</strong> to{" "}
+                    <strong>{virtualInputLabel}</strong>.
+                  </span>
+                </div>
+                <div className="instruction">
+                  <span className="instruction-index">3</span>
+                  <span>
+                    Flip <strong>Voice chat</strong> on. Sidetone captures your
+                    mic and mixes it with the board automatically.
+                  </span>
+                </div>
+              </div>
+            </>
+          )
+        ) : (
           <>
             <div className="settings-select-row">
               <label className="form-field">
@@ -267,7 +496,7 @@ export function SettingsModal({
               </span>
             </div>
           </>
-        ) : null}
+        )}
       </section>
 
       <section className="settings-section">
@@ -360,14 +589,20 @@ export function SettingsModal({
           <div>
             <div className="settings-row-title">Routing status</div>
             <div className="settings-row-copy">
-              {active
-                ? `Mic: ${routing?.sourceName || "unknown"} · Monitor: ${routing?.monitorSource || "unknown"}`
-                : "The virtual bus is not running."}
+              {isAppMixer
+                ? driverInstalled
+                  ? voiceLive
+                    ? `Mixing your mic and the board into ${routing?.driverName}.`
+                    : `${routing?.driverName} is installed. Turn on Voice chat to start.`
+                  : "The virtual audio device is not installed."
+                : active
+                  ? `Mic: ${routing?.sourceName || "unknown"} · Monitor: ${routing?.monitorSource || "unknown"}`
+                  : "The virtual bus is not running."}
             </div>
           </div>
-          <span className={`status-pill ${active ? "live" : ""}`}>
+          <span className={`status-pill ${statusLive ? "live" : ""}`}>
             <Broadcast size={10} weight="bold" />
-            {active ? "On air" : "Off"}
+            {statusLive ? "On air" : driverInstalled ? "Ready" : "Off"}
           </span>
         </div>
       </section>

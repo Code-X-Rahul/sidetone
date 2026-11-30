@@ -19,6 +19,8 @@ export function RoutingBanner({
 }: RoutingBannerProps) {
   const supported = Boolean(routing?.supported);
   const active = Boolean(routing?.active);
+  const isAppMixer =
+    routing?.platform === "darwin" || routing?.platform === "win32";
   const mic =
     routing?.sources.find((source) => source.name === routing.sourceName)
       ?.description || "Your microphone";
@@ -47,9 +49,15 @@ export function RoutingBanner({
         </div>
         <div className="routing-banner-sub">
           {voiceLive
-            ? `${mic} and the board are mixed into Sidetone_Bus. Every call hears both.`
+            ? isAppMixer
+              ? `${mic} and the board are mixed into ${routing?.driverName}. Every call hears both.`
+              : `${mic} and the board are mixed into Sidetone_Bus. Every call hears both.`
             : supported
-              ? "Your voice and the board are mixed into one input. Discord, Zoom, and browser calls just select it."
+              ? isAppMixer
+                ? active
+                  ? "The virtual device is installed. Flip Voice chat on and every call hears your mic plus the board."
+                  : "One driver install, then Sidetone mixes your mic and the board. No VoiceMeeter or aggregate device."
+                : "Your voice and the board are mixed into one input. Discord, Zoom, and browser calls just select it."
               : "This preview plays sounds locally. The desktop app can mix the board into your microphone."}
         </div>
       </div>
@@ -62,10 +70,11 @@ export function RoutingBanner({
       ) : supported ? (
         <div className="routing-steps">
           <span className="banner-step">
-            <b>01</b> Enable routing
+            <b>01</b> {isAppMixer ? "Install the device" : "Enable routing"}
           </span>
           <span className="banner-step">
-            <b>02</b> Pick the bus in the call app
+            <b>02</b>{" "}
+            {isAppMixer ? "Pick the virtual input" : "Pick the bus in the call app"}
           </span>
           <span className="banner-step">
             <b>03</b> Fire from any shortcut

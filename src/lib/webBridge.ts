@@ -25,6 +25,7 @@ const defaultSettings: Settings = {
   outputDeviceId: "default",
   monitorDeviceId: "default",
   voiceDeviceId: "",
+  micDeviceId: "default",
   monitor: true,
   voiceChat: false,
   micSource: "",
@@ -109,11 +110,15 @@ function nextHotkey(sounds: Sound[]) {
 }
 
 const noRouting: RoutingStatus = {
+  platform: "browser",
   available: false,
   supported: false,
   active: false,
   sink: false,
   loopback: false,
+  driverInstalled: false,
+  driverName: "",
+  canInstall: false,
   sinks: [],
   sources: [],
   modules: [],
@@ -128,6 +133,7 @@ export function createWebBridge(): SidetoneAPI {
   return {
     isElectron: false,
     platform: "linux",
+    forceAppMixer: false,
     async loadLibrary() {
       state = readStore() ?? demoLibrary();
       return { ...state, conflicts: [] };
@@ -213,6 +219,13 @@ export function createWebBridge(): SidetoneAPI {
     },
     async disableRouting() {
       return { ok: true, status: noRouting };
+    },
+    async installRoutingDriver() {
+      return {
+        ok: false,
+        message: noRouting.message,
+        status: noRouting,
+      };
     },
     async shortcutState() {
       return {

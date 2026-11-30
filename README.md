@@ -56,6 +56,14 @@ Build for the current platform with:
 npm run dist
 ```
 
+On Linux, `npm run dist` creates an AppImage. Build a Debian package with:
+
+```bash
+npm run dist:deb
+```
+
+On Fedora, the Debian builder needs the `libxcrypt-compat` package. The AppImage has no such dependency.
+
 Platform-specific packaging:
 
 ```bash

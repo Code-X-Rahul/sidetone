@@ -6,6 +6,8 @@ Sidetone stores your sounds, gives each one a global shortcut, and mixes the boa
 
 Linux uses PipeWire. macOS uses BlackHole. Windows uses VB-Cable. On macOS and Windows the app captures your microphone and mixes it in itself, so there is no VoiceMeeter, no aggregate device, and no manual mic routing.
 
+[Download](https://code-x-rahul.github.io/sidetone/) · [Latest release](https://github.com/Code-X-Rahul/sidetone/releases/latest)
+
 ![Sidetone soundboard](docs/screenshot.png)
 
 ## What it does
@@ -84,6 +86,31 @@ To preview only the interface in a browser, without virtual mic support:
 ```bash
 npm run dev:web
 ```
+
+## Website and releases
+
+The landing page is in `docs/` and is designed for GitHub Pages. It links to the latest GitHub Release and offers direct downloads for Linux, Windows, and macOS.
+
+Enable Pages in the repository under **Settings → Pages → Build and deployment → Source: GitHub Actions**. The `Deploy site` workflow publishes any change under `docs/`.
+
+To publish a release, push a version tag:
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+The `Release` workflow builds Linux, Windows, and macOS packages, then creates a GitHub Release with:
+
+```text
+Sidetone-0.1.0.AppImage
+Sidetone-0.1.0-win.exe
+Sidetone-0.1.0-win.zip
+Sidetone-0.1.0-mac.dmg
+Sidetone-0.1.0-mac.zip
+```
+
+The macOS and Windows packages are unsigned unless signing credentials are added to the workflow. Sign and notarize before sharing them with non-technical users.
 
 ## Install the AppImage on Linux
 
@@ -252,6 +279,13 @@ src/
   lib/bridge.ts   Electron or browser adapter
 resources/
   demo/           generated demo sounds
+docs/
+  index.html      GitHub Pages landing and download page
+  styles.css
+  app.js
+.github/workflows/
+  pages.yml       deploys docs/ to GitHub Pages
+  release.yml     builds Linux, Windows, and macOS release assets
 ```
 
 ## Known limits

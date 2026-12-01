@@ -5,7 +5,11 @@
   "private": true,
   "type": "module",
   "description": "A soundboard that routes into your voice chat.",
-  "homepage": "https://www.evileyedev.in",
+  "homepage": "https://code-x-rahul.github.io/sidetone/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Code-X-Rahul/sidetone.git"
+  },
   "author": {
     "name": "Rahul Rajput",
     "email": "rahul.rajput.042703@gmail.com"
@@ -86,6 +90,7 @@
         "dmg",
         "zip"
       ],
+      "artifactName": "Sidetone-${version}-mac.${ext}",
       "category": "public.app-category.music",
       "icon": "build/icon.png",
       "extendInfo": {
@@ -98,6 +103,7 @@
         "nsis",
         "zip"
       ],
+      "artifactName": "Sidetone-${version}-win.${ext}",
       "icon": "build/icon.ico",
       "requestedExecutionLevel": "asInvoker"
     },

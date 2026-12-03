@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://code-x-rahul.github.io/sidetone/sitemap.xml
+Sitemap: https://sidetone.evileyedev.in/sitemap.xml

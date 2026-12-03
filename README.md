@@ -6,7 +6,7 @@ Sidetone stores your sounds, gives each one a global shortcut, and mixes the boa
 
 Linux uses PipeWire. macOS uses BlackHole. Windows uses VB-Cable. On macOS and Windows the app captures your microphone and mixes it in itself, so there is no VoiceMeeter, no aggregate device, and no manual mic routing.
 
-[Download](https://code-x-rahul.github.io/sidetone/) · [Latest release](https://github.com/Code-X-Rahul/sidetone/releases/latest)
+[Download](https://sidetone.evileyedev.in/) · [Latest release](https://github.com/Code-X-Rahul/sidetone/releases/latest)
 
 ![Sidetone soundboard](docs/screenshot.png)
 
@@ -89,9 +89,9 @@ npm run dev:web
 
 ## Website and releases
 
-The landing page is in `docs/` and is designed for GitHub Pages. It links to the latest GitHub Release and offers direct downloads for Linux, Windows, and macOS.
+The landing page is live at https://sidetone.evileyedev.in/ and the source is in `docs/`. It links to the latest GitHub Release and offers direct downloads for Linux, Windows, and macOS.
 
-Enable Pages in the repository under **Settings → Pages → Build and deployment → Source: GitHub Actions**. The `Deploy site` workflow publishes any change under `docs/`.
+Enable Pages in the repository under **Settings → Pages → Build and deployment → Source: GitHub Actions**. The custom domain is recorded in `docs/CNAME`. The `Deploy site` workflow publishes any change under `docs/`.
 
 To publish a release, push a version tag:
 

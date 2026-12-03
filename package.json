@@ -5,7 +5,7 @@
   "private": true,
   "type": "module",
   "description": "A soundboard that routes into your voice chat.",
-  "homepage": "https://code-x-rahul.github.io/sidetone/",
+  "homepage": "https://sidetone.evileyedev.in/",
   "repository": {
     "type": "git",
     "url": "https://github.com/Code-X-Rahul/sidetone.git"
